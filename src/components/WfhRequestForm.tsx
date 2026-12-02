@@ -3,9 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+const REASON_MAX_LENGTH = 500;
+
 export function WfhRequestForm() {
   const router = useRouter();
   const [wfhDate, setWfhDate] = useState("");
+  const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -14,13 +17,19 @@ export function WfhRequestForm() {
     event.preventDefault();
     setError(null);
     setSubmitted(false);
+
+    if (!reason.trim()) {
+      setError("Give a reason for working from home.");
+      return;
+    }
+
     setSubmitting(true);
 
     try {
       const response = await fetch("/api/wfh-requests", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ wfhDate }),
+        body: JSON.stringify({ wfhDate, reason: reason.trim() }),
       });
       const data = await response.json();
 
@@ -30,6 +39,7 @@ export function WfhRequestForm() {
       }
 
       setWfhDate("");
+      setReason("");
       setSubmitted(true);
       router.refresh();
     } catch {
@@ -44,6 +54,20 @@ export function WfhRequestForm() {
       <label className="ef-label">
         Date
         <input type="date" required value={wfhDate} onChange={(e) => setWfhDate(e.target.value)} className="ef-input" />
+      </label>
+
+      <label className="ef-label">
+        Reason
+        <textarea
+          required
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          rows={3}
+          maxLength={REASON_MAX_LENGTH}
+          placeholder="For example: waiting in for a delivery, or a focused writing day"
+          className="ef-input"
+        />
+        <span className="ef-caption">Required. Your approver sees this.</span>
       </label>
 
       <p className="ef-caption">One day per request, today or later. Unused days carry over until 31 December.</p>

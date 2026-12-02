@@ -175,6 +175,7 @@ model WfhRequest {
   employeeId  String        @map("employee_id")
   employee    Employee      @relation("WfhRequester", fields: [employeeId], references: [id])
   wfhDate     DateTime      @map("wfh_date") @db.Date
+  reason      String
   status      RequestStatus @default(pending)
   approverId  String?       @map("approver_id")
   approver    Employee?     @relation("WfhApprover", fields: [approverId], references: [id])

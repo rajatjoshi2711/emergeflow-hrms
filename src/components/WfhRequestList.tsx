@@ -35,6 +35,7 @@ export function WfhRequestList({ requests }: { requests: WfhRequestModel[] }) {
       <thead>
         <tr>
           <th>Date</th>
+          <th>Reason</th>
           <th>Status</th>
           <th>Requested</th>
           <th aria-label="Actions" />
@@ -44,6 +45,9 @@ export function WfhRequestList({ requests }: { requests: WfhRequestModel[] }) {
         {requests.map((request) => (
           <tr key={request.id}>
             <td className="whitespace-nowrap font-medium">{formatDate(request.wfhDate, true)}</td>
+            <td className="max-w-[280px] truncate" title={request.reason}>
+              {request.reason}
+            </td>
             <td>
               <span className={`ef-badge capitalize ${STATUS_BADGE[request.status]}`}>{request.status}</span>
             </td>

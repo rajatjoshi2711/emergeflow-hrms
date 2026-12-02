@@ -4,8 +4,11 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { getWfhBalance } from "@/lib/leave";
 
+const WFH_REASON_MAX_LENGTH = 500;
+
 const createRequestSchema = z.object({
   wfhDate: z.string(),
+  reason: z.string().trim().min(1).max(WFH_REASON_MAX_LENGTH),
 });
 
 function startOfToday(): Date {
@@ -22,7 +25,15 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const parsed = createRequestSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    const reasonIssue = parsed.error.issues.find((issue) => issue.path[0] === "reason");
+    return NextResponse.json(
+      {
+        error: reasonIssue
+          ? `Give a reason for working from home (up to ${WFH_REASON_MAX_LENGTH} characters)`
+          : "Invalid request",
+      },
+      { status: 400 }
+    );
   }
 
   const wfhDate = new Date(parsed.data.wfhDate);
@@ -42,7 +53,7 @@ export async function POST(request: Request) {
   }
 
   const wfhRequest = await prisma.wfhRequest.create({
-    data: { employeeId: session.employeeId, wfhDate },
+    data: { employeeId: session.employeeId, wfhDate, reason: parsed.data.reason },
   });
 
   return NextResponse.json({ request: wfhRequest }, { status: 201 });
