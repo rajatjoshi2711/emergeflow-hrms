@@ -4,12 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { WfhRequestModel } from "@/generated/prisma/models/WfhRequest";
 import type { EmployeeModel } from "@/generated/prisma/models/Employee";
+import { formatDate } from "@/lib/format";
 
 type PendingWfhRequest = WfhRequestModel & { employee: EmployeeModel };
-
-function formatDate(date: Date): string {
-  return new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-}
 
 export function AdminWfhApprovalQueue({ pendingRequests }: { pendingRequests: PendingWfhRequest[] }) {
   const router = useRouter();
@@ -26,36 +23,49 @@ export function AdminWfhApprovalQueue({ pendingRequests }: { pendingRequests: Pe
   }
 
   if (pendingRequests.length === 0) {
-    return <p className="ef-small">No pending WFH requests.</p>;
+    return <p className="ef-empty">No work-from-home requests waiting on you.</p>;
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      {pendingRequests.map((request) => (
-        <div key={request.id} className="ef-card flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="ef-subhead">{request.employee.name}</span>
-            <span className="ef-caption">{request.employee.employeeCode}</span>
-            <span className="ef-caption">{formatDate(request.wfhDate)}</span>
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => decide(request.id, "reject")}
-              disabled={actingId === request.id}
-              className="ef-btn ef-btn-secondary"
-            >
-              Reject
-            </button>
-            <button
-              onClick={() => decide(request.id, "approve")}
-              disabled={actingId === request.id}
-              className="ef-btn ef-btn-primary"
-            >
-              {actingId === request.id ? "Working..." : "Approve"}
-            </button>
-          </div>
-        </div>
-      ))}
-    </div>
+    <table className="ef-table">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>Date</th>
+          <th>Requested</th>
+          <th aria-label="Actions" />
+        </tr>
+      </thead>
+      <tbody>
+        {pendingRequests.map((request) => (
+          <tr key={request.id}>
+            <td>
+              <div className="font-medium">{request.employee.name}</div>
+              <div className="ef-caption">{request.employee.employeeCode}</div>
+            </td>
+            <td className="whitespace-nowrap">{formatDate(request.wfhDate, true)}</td>
+            <td className="ef-caption whitespace-nowrap">{formatDate(request.requestedAt)}</td>
+            <td>
+              <div className="flex justify-end gap-2">
+                <button
+                  onClick={() => decide(request.id, "reject")}
+                  disabled={actingId === request.id}
+                  className="ef-btn ef-btn-secondary ef-btn-sm"
+                >
+                  Reject
+                </button>
+                <button
+                  onClick={() => decide(request.id, "approve")}
+                  disabled={actingId === request.id}
+                  className="ef-btn ef-btn-primary ef-btn-sm"
+                >
+                  {actingId === request.id ? "Saving..." : "Approve"}
+                </button>
+              </div>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

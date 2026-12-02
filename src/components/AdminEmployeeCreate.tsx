@@ -6,9 +6,6 @@ import type { EmployeeModel } from "@/generated/prisma/models/Employee";
 
 type Created = { name: string; email: string; employeeCode: string; role: string; password: string };
 
-const FIELD_CLASS = "rounded-[var(--radius-button)] border px-3 py-2 ef-small";
-const FIELD_STYLE = { borderColor: "var(--border)" };
-
 export function AdminEmployeeCreate({ admins }: { admins: EmployeeModel[] }) {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -50,6 +47,7 @@ export function AdminEmployeeCreate({ admins }: { admins: EmployeeModel[] }) {
       }
 
       setCreated({ ...data.employee, password: data.password });
+      setCopied(false);
       setName("");
       setEmail("");
       setEmployeeCode("");
@@ -68,100 +66,87 @@ export function AdminEmployeeCreate({ admins }: { admins: EmployeeModel[] }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       {created && (
-        <div className="ef-card" style={{ borderColor: "var(--green-300)" }}>
-          <h3 className="ef-subhead mb-1">
-            Created {created.role} {created.employeeCode}
-          </h3>
-          <p className="ef-small mb-3">
-            {created.name} &middot; {created.email}
+        <div
+          className="rounded-[var(--radius-card)] border p-4"
+          style={{ background: "var(--success-soft)", borderColor: "var(--green-200)" }}
+          role="status"
+        >
+          <p className="ef-small font-semibold">
+            Created {created.name} ({created.employeeCode}, {created.role})
           </p>
-          <p className="ef-caption mb-1">
-            Password, shown once. Copy it now and have them change it after signing in.
+          <p className="ef-caption mb-3">
+            {created.email}. This password is shown once. Copy it now, and ask them to change it from Account after signing in.
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <code
-              className="rounded-[var(--radius-button)] px-3 py-2 ef-small"
-              style={{ background: "var(--neutral-50)", fontFamily: "var(--font-mono-token)" }}
+              className="rounded-[var(--radius-button)] border px-3 py-2 text-sm"
+              style={{ background: "#fff", borderColor: "var(--border)", fontFamily: "var(--font-mono-token)" }}
             >
               {created.password}
             </code>
-            <button onClick={copyPassword} className="ef-btn ef-btn-secondary">
+            <button onClick={copyPassword} className="ef-btn ef-btn-secondary ef-btn-sm">
               {copied ? "Copied" : "Copy"}
             </button>
-            <button
-              onClick={() => {
-                setCreated(null);
-                setCopied(false);
-              }}
-              className="ef-btn ef-btn-text"
-            >
+            <button onClick={() => setCreated(null)} className="ef-btn ef-btn-text ef-btn-sm">
               Dismiss
             </button>
           </div>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="ef-card flex flex-col gap-4">
-        <h3 className="ef-subhead">Add someone</h3>
-
-        <div className="flex flex-wrap gap-4">
-          <label className="flex flex-1 flex-col gap-1" style={{ minWidth: "12rem" }}>
-            <span className="ef-small font-medium">Name</span>
-            <input required value={name} onChange={(e) => setName(e.target.value)} className={FIELD_CLASS} style={FIELD_STYLE} />
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <label className="ef-label">
+            Full name
+            <input required value={name} onChange={(e) => setName(e.target.value)} className="ef-input" />
           </label>
-          <label className="flex flex-1 flex-col gap-1" style={{ minWidth: "12rem" }}>
-            <span className="ef-small font-medium">Email</span>
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={FIELD_CLASS} style={FIELD_STYLE} />
+          <label className="ef-label">
+            Work email
+            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="ef-input" />
           </label>
-          <label className="flex flex-col gap-1">
-            <span className="ef-small font-medium">Employee ID</span>
+          <label className="ef-label">
+            Employee ID
             <input
               required
               value={employeeCode}
               onChange={(e) => setEmployeeCode(e.target.value)}
-              placeholder="EMP-0003"
-              className={FIELD_CLASS}
-              style={FIELD_STYLE}
+              placeholder="EMP-0008"
+              className="ef-input"
             />
           </label>
-        </div>
-
-        <div className="flex flex-wrap gap-4">
-          <label className="flex flex-col gap-1">
-            <span className="ef-small font-medium">Role</span>
-            <select value={role} onChange={(e) => setRole(e.target.value as typeof role)} className={FIELD_CLASS} style={FIELD_STYLE}>
+          <label className="ef-label">
+            Role
+            <select value={role} onChange={(e) => setRole(e.target.value as typeof role)} className="ef-input">
               <option value="employee">Employee</option>
               <option value="hr">HR</option>
               <option value="admin">Admin</option>
             </select>
           </label>
-          <label className="flex flex-col gap-1">
-            <span className="ef-small font-medium">Employment type</span>
+          <label className="ef-label">
+            Employment type
             <select
               value={employmentType}
               onChange={(e) => setEmploymentType(e.target.value as typeof employmentType)}
-              className={FIELD_CLASS}
-              style={FIELD_STYLE}
+              className="ef-input"
             >
-              <option value="full_time">Full time</option>
-              <option value="intern">Intern</option>
+              <option value="full_time">Full time - leave credited quarterly</option>
+              <option value="intern">Intern - leave credited monthly</option>
             </select>
           </label>
-          <label className="flex flex-col gap-1">
-            <span className="ef-small font-medium">Join date</span>
-            <input type="date" required value={joinDate} onChange={(e) => setJoinDate(e.target.value)} className={FIELD_CLASS} style={FIELD_STYLE} />
+          <label className="ef-label">
+            Join date
+            <input type="date" required value={joinDate} onChange={(e) => setJoinDate(e.target.value)} className="ef-input" />
           </label>
           {needsApprover && (
-            <label className="flex flex-col gap-1">
-              <span className="ef-small font-medium">Approving admin</span>
+            <label className="ef-label">
+              Approving admin
               <select
                 required
                 value={assignedAdminId}
                 onChange={(e) => setAssignedAdminId(e.target.value)}
-                className={FIELD_CLASS}
-                style={FIELD_STYLE}
+                className="ef-input"
               >
                 {admins.map((admin) => (
                   <option key={admin.id} value={admin.id}>
@@ -173,21 +158,23 @@ export function AdminEmployeeCreate({ admins }: { admins: EmployeeModel[] }) {
           )}
         </div>
 
-        <p className="ef-caption">
-          {needsApprover
-            ? "Their leave and WFH requests go to the admin you pick here."
-            : "Admins approve for the people assigned to them and have no approver of their own."}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="ef-caption">
+            {needsApprover
+              ? "Their leave and work-from-home requests go to the approving admin."
+              : "Admins approve for the people assigned to them and have no approver of their own."}{" "}
+            A password is generated for them.
+          </p>
+          <button type="submit" disabled={submitting} className="ef-btn ef-btn-primary">
+            {submitting ? "Creating..." : "Create account"}
+          </button>
+        </div>
 
         {error && (
           <p className="ef-small" style={{ color: "var(--danger)" }}>
             {error}
           </p>
         )}
-
-        <button type="submit" disabled={submitting} className="ef-btn ef-btn-primary self-start">
-          {submitting ? "Creating..." : "Create account"}
-        </button>
       </form>
     </div>
   );

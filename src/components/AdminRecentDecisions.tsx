@@ -2,6 +2,7 @@ import type { LeaveRequestModel } from "@/generated/prisma/models/LeaveRequest";
 import type { LeaveRequestDayModel } from "@/generated/prisma/models/LeaveRequestDay";
 import type { LeaveTypeModel } from "@/generated/prisma/models/LeaveType";
 import type { EmployeeModel } from "@/generated/prisma/models/Employee";
+import { formatDate, formatDateRange } from "@/lib/format";
 
 type DecidedRequest = LeaveRequestModel & {
   employee: EmployeeModel;
@@ -14,30 +15,35 @@ const STATUS_BADGE: Record<string, string> = {
   rejected: "ef-badge-danger",
 };
 
-function formatDateRange(days: LeaveRequestDayModel[]): string {
-  const dates = days.map((d) => new Date(d.leaveDate)).sort((a, b) => a.getTime() - b.getTime());
-  const format = (date: Date) =>
-    date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-  return dates.length === 1 ? format(dates[0]) : `${format(dates[0])} - ${format(dates[dates.length - 1])}`;
-}
-
 export function AdminRecentDecisions({ decisions }: { decisions: DecidedRequest[] }) {
   if (decisions.length === 0) {
-    return <p className="ef-small">No decisions yet.</p>;
+    return <p className="ef-empty">You have not decided any requests yet.</p>;
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      {decisions.map((request) => (
-        <div key={request.id} className="ef-card flex items-center justify-between py-3">
-          <div className="flex items-center gap-2">
-            <span className="ef-small font-medium">{request.employee.name}</span>
-            <span className="ef-caption capitalize">{request.leaveType.code}</span>
-            <span className="ef-caption">{formatDateRange(request.days)}</span>
-          </div>
-          <span className={`ef-badge ${STATUS_BADGE[request.status]}`}>{request.status}</span>
-        </div>
-      ))}
-    </div>
+    <table className="ef-table">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>Type</th>
+          <th>Dates</th>
+          <th>Decision</th>
+          <th>Decided</th>
+        </tr>
+      </thead>
+      <tbody>
+        {decisions.map((request) => (
+          <tr key={request.id}>
+            <td className="font-medium">{request.employee.name}</td>
+            <td className="capitalize">{request.leaveType.code}</td>
+            <td className="whitespace-nowrap">{formatDateRange(request.days)}</td>
+            <td>
+              <span className={`ef-badge capitalize ${STATUS_BADGE[request.status]}`}>{request.status}</span>
+            </td>
+            <td className="ef-caption whitespace-nowrap">{request.decidedAt ? formatDate(request.decidedAt) : ""}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

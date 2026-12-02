@@ -3,9 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { HolidayModel } from "@/generated/prisma/models/Holiday";
+import { Panel } from "@/components/shell/PageHeader";
+import { formatDate } from "@/lib/format";
 
-function formatDate(date: Date): string {
-  return new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+function weekday(date: Date) {
+  return new Date(date).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
 }
 
 export function HolidayCalendar({
@@ -47,60 +49,85 @@ export function HolidayCalendar({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="ef-card">
-        <h3 className="ef-subhead mb-2">Fixed holidays</h3>
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <Panel title="Fixed holidays" flush>
         {fixedHolidays.length === 0 ? (
-          <p className="ef-small">No fixed holidays set for this year.</p>
+          <p className="ef-empty">No fixed holidays set for this year.</p>
         ) : (
-          <div className="flex flex-col gap-1">
-            {fixedHolidays.map((holiday) => (
-              <div key={holiday.id} className="flex items-center gap-2 ef-small">
-                <span className="ef-caption w-16">{formatDate(holiday.holidayDate)}</span>
-                <span>{holiday.name}</span>
-              </div>
-            ))}
-          </div>
+          <table className="ef-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Day</th>
+                <th>Holiday</th>
+              </tr>
+            </thead>
+            <tbody>
+              {fixedHolidays.map((holiday) => (
+                <tr key={holiday.id}>
+                  <td className="whitespace-nowrap">{formatDate(holiday.holidayDate)}</td>
+                  <td className="ef-caption">{weekday(holiday.holidayDate)}</td>
+                  <td className="font-medium">{holiday.name}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
-      </div>
+      </Panel>
 
-      <div className="ef-card">
-        <div className="flex items-center justify-between mb-2">
-          <h3 className="ef-subhead">Floating holidays</h3>
-          <span className="ef-caption">
-            {selectedCount} of {cap} selected
+      <Panel
+        title="Floating holidays"
+        actions={
+          <span className={`ef-badge ${selectedCount >= cap && cap > 0 ? "ef-badge-success" : "ef-badge-neutral"}`}>
+            {selectedCount} of {cap} chosen
           </span>
-        </div>
+        }
+        flush
+      >
         {error && (
-          <p className="ef-small mb-2" style={{ color: "var(--danger)" }}>
+          <p className="ef-small px-5 pt-4" style={{ color: "var(--danger)" }}>
             {error}
           </p>
         )}
         {floatingHolidays.length === 0 ? (
-          <p className="ef-small">No floating holidays available this year.</p>
+          <p className="ef-empty">No floating holidays offered this year.</p>
         ) : (
-          <div className="flex flex-col gap-2">
-            {floatingHolidays.map((holiday) => {
-              const selected = selectedHolidayIds.includes(holiday.id);
-              return (
-                <div key={holiday.id} className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 ef-small">
-                    <span className="ef-caption w-16">{formatDate(holiday.holidayDate)}</span>
-                    <span>{holiday.name}</span>
-                  </div>
-                  <button
-                    onClick={() => toggle(holiday.id, selected)}
-                    disabled={actingId === holiday.id || (!selected && selectedCount >= cap)}
-                    className={selected ? "ef-btn ef-btn-secondary" : "ef-btn ef-btn-primary"}
-                  >
-                    {actingId === holiday.id ? "Working..." : selected ? "Remove" : "Select"}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
+          <table className="ef-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Day</th>
+                <th>Holiday</th>
+                <th aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {floatingHolidays.map((holiday) => {
+                const selected = selectedHolidayIds.includes(holiday.id);
+                return (
+                  <tr key={holiday.id}>
+                    <td className="whitespace-nowrap">{formatDate(holiday.holidayDate)}</td>
+                    <td className="ef-caption">{weekday(holiday.holidayDate)}</td>
+                    <td className="font-medium">
+                      {holiday.name}
+                      {selected && <span className="ef-badge ef-badge-success ml-2">Chosen</span>}
+                    </td>
+                    <td className="text-right">
+                      <button
+                        onClick={() => toggle(holiday.id, selected)}
+                        disabled={actingId === holiday.id || (!selected && selectedCount >= cap)}
+                        className={`ef-btn ef-btn-sm ${selected ? "ef-btn-secondary" : "ef-btn-primary"}`}
+                      >
+                        {actingId === holiday.id ? "Saving..." : selected ? "Remove" : "Choose"}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )}
-      </div>
+      </Panel>
     </div>
   );
 }

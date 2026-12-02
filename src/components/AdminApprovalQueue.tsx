@@ -6,6 +6,7 @@ import type { LeaveRequestModel } from "@/generated/prisma/models/LeaveRequest";
 import type { LeaveRequestDayModel } from "@/generated/prisma/models/LeaveRequestDay";
 import type { LeaveTypeModel } from "@/generated/prisma/models/LeaveType";
 import type { EmployeeModel } from "@/generated/prisma/models/Employee";
+import { dayCount, formatDateRange } from "@/lib/format";
 
 type PendingRequest = LeaveRequestModel & {
   employee: EmployeeModel;
@@ -13,17 +14,6 @@ type PendingRequest = LeaveRequestModel & {
   days: LeaveRequestDayModel[];
   availableBalance: number;
 };
-
-function formatDateRange(days: LeaveRequestDayModel[]): string {
-  const dates = days.map((d) => new Date(d.leaveDate)).sort((a, b) => a.getTime() - b.getTime());
-  const format = (date: Date) =>
-    date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-  if (dates.length === 1) {
-    const label = format(dates[0]);
-    return days[0].dayPart === "full" ? label : `${label} (${days[0].dayPart.replace("_", " ")})`;
-  }
-  return `${format(dates[0])} - ${format(dates[dates.length - 1])}`;
-}
 
 export function AdminApprovalQueue({ pendingRequests }: { pendingRequests: PendingRequest[] }) {
   const router = useRouter();
@@ -40,43 +30,63 @@ export function AdminApprovalQueue({ pendingRequests }: { pendingRequests: Pendi
   }
 
   if (pendingRequests.length === 0) {
-    return <p className="ef-small">No pending requests.</p>;
+    return <p className="ef-empty">No leave requests waiting on you.</p>;
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      {pendingRequests.map((request) => (
-        <div key={request.id} className="ef-card flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="ef-subhead">{request.employee.name}</span>
-              <span className="ef-caption">{request.employee.employeeCode}</span>
-              <span className="ef-badge ef-badge-info capitalize">{request.leaveType.code}</span>
-              {request.isRetroactive && <span className="ef-badge ef-badge-warning">retroactive</span>}
-            </div>
-            <p className="ef-caption">
-              {formatDateRange(request.days)} · {request.availableBalance} day(s) available
-            </p>
-            {request.reason && <p className="ef-small mt-1">{request.reason}</p>}
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => decide(request.id, "reject")}
-              disabled={actingId === request.id}
-              className="ef-btn ef-btn-secondary"
-            >
-              Reject
-            </button>
-            <button
-              onClick={() => decide(request.id, "approve")}
-              disabled={actingId === request.id}
-              className="ef-btn ef-btn-primary"
-            >
-              {actingId === request.id ? "Working..." : "Approve"}
-            </button>
-          </div>
-        </div>
-      ))}
-    </div>
+    <table className="ef-table">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>Type</th>
+          <th>Dates</th>
+          <th>Days</th>
+          <th>Balance after</th>
+          <th>Reason</th>
+          <th aria-label="Actions" />
+        </tr>
+      </thead>
+      <tbody>
+        {pendingRequests.map((request) => (
+          <tr key={request.id}>
+            <td>
+              <div className="font-medium">{request.employee.name}</div>
+              <div className="ef-caption">{request.employee.employeeCode}</div>
+            </td>
+            <td>
+              <span className="capitalize">{request.leaveType.code}</span>
+              {request.isRetroactive && <span className="ef-badge ef-badge-warning ml-2">Retroactive</span>}
+            </td>
+            <td className="whitespace-nowrap">{formatDateRange(request.days)}</td>
+            <td>{dayCount(request.days)}</td>
+            {/* availableBalance already nets out pending requests, this one included */}
+            <td style={{ color: request.availableBalance < 0 ? "var(--danger)" : undefined }}>
+              {request.availableBalance}
+            </td>
+            <td className="max-w-[240px] truncate" title={request.reason ?? undefined}>
+              {request.reason ?? <span className="ef-caption">None given</span>}
+            </td>
+            <td>
+              <div className="flex justify-end gap-2">
+                <button
+                  onClick={() => decide(request.id, "reject")}
+                  disabled={actingId === request.id}
+                  className="ef-btn ef-btn-secondary ef-btn-sm"
+                >
+                  Reject
+                </button>
+                <button
+                  onClick={() => decide(request.id, "approve")}
+                  disabled={actingId === request.id}
+                  className="ef-btn ef-btn-primary ef-btn-sm"
+                >
+                  {actingId === request.id ? "Saving..." : "Approve"}
+                </button>
+              </div>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

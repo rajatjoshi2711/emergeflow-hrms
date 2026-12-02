@@ -3,8 +3,6 @@
 import { useState } from "react";
 
 const MIN_LENGTH = 10;
-const FIELD_CLASS = "rounded-[var(--radius-button)] border px-3 py-2 ef-small";
-const FIELD_STYLE = { borderColor: "var(--border)" };
 
 export function ChangePasswordForm() {
   const [currentPassword, setCurrentPassword] = useState("");
@@ -52,24 +50,23 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="ef-card flex flex-col gap-4 max-w-sm">
-      <h2 className="ef-h3">Change password</h2>
+    <form onSubmit={handleSubmit} className="flex max-w-md flex-col gap-4">
 
-      <label className="flex flex-col gap-1">
-        <span className="ef-small font-medium">Current password</span>
+      <label className="ef-label">
+        Current password
         <input
           type="password"
           required
           autoComplete="current-password"
           value={currentPassword}
           onChange={(e) => setCurrentPassword(e.target.value)}
-          className={FIELD_CLASS}
-          style={FIELD_STYLE}
+          className="ef-input"
+
         />
       </label>
 
-      <label className="flex flex-col gap-1">
-        <span className="ef-small font-medium">New password</span>
+      <label className="ef-label">
+        New password
         <input
           type="password"
           required
@@ -77,22 +74,22 @@ export function ChangePasswordForm() {
           autoComplete="new-password"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
-          className={FIELD_CLASS}
-          style={FIELD_STYLE}
+          className="ef-input"
+
         />
         <span className="ef-caption">At least {MIN_LENGTH} characters.</span>
       </label>
 
-      <label className="flex flex-col gap-1">
-        <span className="ef-small font-medium">Confirm new password</span>
+      <label className="ef-label">
+        Confirm new password
         <input
           type="password"
           required
           autoComplete="new-password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
-          className={FIELD_CLASS}
-          style={FIELD_STYLE}
+          className="ef-input"
+
         />
       </label>
 

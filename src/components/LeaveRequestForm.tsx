@@ -17,6 +17,7 @@ export function LeaveRequestForm() {
   const [dayPart, setDayPart] = useState<"full" | "first_half" | "second_half">("full");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const isSingleDay = startDate !== "" && startDate === endDate;
@@ -24,6 +25,7 @@ export function LeaveRequestForm() {
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
+    setSubmitted(false);
     setSubmitting(true);
 
     try {
@@ -49,6 +51,7 @@ export function LeaveRequestForm() {
       setEndDate("");
       setDayPart("full");
       setReason("");
+      setSubmitted(true);
       router.refresh();
     } catch {
       setError("Could not reach the server. Try again.");
@@ -58,57 +61,53 @@ export function LeaveRequestForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="ef-card flex flex-col gap-4">
-      <h2 className="ef-h3">New leave request</h2>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <label className="ef-label">
+        Leave type
+        <select
+          value={leaveCode}
+          onChange={(e) => setLeaveCode(e.target.value as "planned" | "unplanned")}
+          className="ef-input"
+        >
+          <option value="planned">Planned</option>
+          <option value="unplanned">Unplanned</option>
+        </select>
+      </label>
 
-      <div className="flex gap-4">
-        <label className="flex flex-1 flex-col gap-1">
-          <span className="ef-small font-medium">Type</span>
-          <select
-            value={leaveCode}
-            onChange={(e) => setLeaveCode(e.target.value as "planned" | "unplanned")}
-            className="rounded-[var(--radius-button)] border px-3 py-2 ef-small"
-            style={{ borderColor: "var(--border)" }}
-          >
-            <option value="planned">Planned</option>
-            <option value="unplanned">Unplanned</option>
-          </select>
-        </label>
-      </div>
-
-      <div className="flex gap-4">
-        <label className="flex flex-1 flex-col gap-1">
-          <span className="ef-small font-medium">Start date</span>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="ef-label">
+          From
           <input
             type="date"
             required
             value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="rounded-[var(--radius-button)] border px-3 py-2 ef-small"
-            style={{ borderColor: "var(--border)" }}
+            onChange={(e) => {
+              setStartDate(e.target.value);
+              if (!endDate || e.target.value > endDate) setEndDate(e.target.value);
+            }}
+            className="ef-input"
           />
         </label>
-        <label className="flex flex-1 flex-col gap-1">
-          <span className="ef-small font-medium">End date</span>
+        <label className="ef-label">
+          To
           <input
             type="date"
             required
             value={endDate}
+            min={startDate || undefined}
             onChange={(e) => setEndDate(e.target.value)}
-            className="rounded-[var(--radius-button)] border px-3 py-2 ef-small"
-            style={{ borderColor: "var(--border)" }}
+            className="ef-input"
           />
         </label>
       </div>
 
       {isSingleDay && (
-        <label className="flex flex-col gap-1">
-          <span className="ef-small font-medium">Day part</span>
+        <label className="ef-label">
+          Day part
           <select
             value={dayPart}
             onChange={(e) => setDayPart(e.target.value as typeof dayPart)}
-            className="rounded-[var(--radius-button)] border px-3 py-2 ef-small"
-            style={{ borderColor: "var(--border)" }}
+            className="ef-input"
           >
             {Object.entries(DAY_PART_LABEL).map(([value, label]) => (
               <option key={value} value={value}>
@@ -119,24 +118,29 @@ export function LeaveRequestForm() {
         </label>
       )}
 
-      <label className="flex flex-col gap-1">
-        <span className="ef-small font-medium">Reason (optional)</span>
-        <textarea
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          rows={2}
-          className="rounded-[var(--radius-button)] border px-3 py-2 ef-small"
-          style={{ borderColor: "var(--border)" }}
-        />
+      <label className="ef-label">
+        Reason <span className="ef-caption">Optional</span>
+        <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className="ef-input" />
       </label>
+
+      <p className="ef-caption">
+        {leaveCode === "unplanned"
+          ? "Unplanned leave can be filed for past dates, for example a sick day yesterday."
+          : "Planned leave must be for today or later."}
+      </p>
 
       {error && (
         <p className="ef-small" style={{ color: "var(--danger)" }}>
           {error}
         </p>
       )}
+      {submitted && (
+        <p className="ef-small" style={{ color: "var(--green-700)" }}>
+          Request sent to your approver.
+        </p>
+      )}
 
-      <button type="submit" disabled={submitting} className="ef-btn ef-btn-primary self-start">
+      <button type="submit" disabled={submitting} className="ef-btn ef-btn-primary">
         {submitting ? "Submitting..." : "Submit request"}
       </button>
     </form>

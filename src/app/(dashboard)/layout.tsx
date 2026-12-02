@@ -1,0 +1,57 @@
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { AppShell, type NavGroup } from "@/components/shell/AppShell";
+
+const MY_WORKSPACE: NavGroup = {
+  label: "My workspace",
+  items: [
+    { href: "/employee", label: "Overview", icon: "overview" },
+    { href: "/employee/leave", label: "Leave", icon: "leave" },
+    { href: "/employee/wfh", label: "Work from home", icon: "wfh" },
+    { href: "/employee/holidays", label: "Holidays", icon: "holidays" },
+  ],
+};
+
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const groups: NavGroup[] = [];
+
+  if (session.role === "admin") {
+    const assignedToMe = { status: "pending" as const, employee: { assignedAdminId: session.employeeId } };
+    const [pendingLeave, pendingWfh] = await Promise.all([
+      prisma.leaveRequest.count({ where: assignedToMe }),
+      prisma.wfhRequest.count({ where: assignedToMe }),
+    ]);
+
+    groups.push({
+      label: "Administration",
+      items: [
+        { href: "/admin", label: "Approvals", icon: "approvals", count: pendingLeave + pendingWfh },
+        { href: "/admin/attendance", label: "Attendance today", icon: "attendance" },
+        { href: "/admin/people", label: "People", icon: "people" },
+        { href: "/admin/holidays", label: "Holiday calendar", icon: "holidayAdmin" },
+      ],
+    });
+  }
+
+  if (session.role === "hr") {
+    groups.push({
+      label: "HR",
+      items: [{ href: "/hr", label: "Attendance today", icon: "attendance" }],
+    });
+  }
+
+  groups.push(MY_WORKSPACE);
+
+  return (
+    <AppShell
+      user={{ name: session.name, role: session.role, employeeCode: session.employeeCode }}
+      groups={groups}
+    >
+      {children}
+    </AppShell>
+  );
+}

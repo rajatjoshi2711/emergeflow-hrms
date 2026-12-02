@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { WfhRequestModel } from "@/generated/prisma/models/WfhRequest";
+import { formatDate } from "@/lib/format";
 
 const STATUS_BADGE: Record<string, string> = {
   pending: "ef-badge-warning",
@@ -10,10 +11,6 @@ const STATUS_BADGE: Record<string, string> = {
   rejected: "ef-badge-danger",
   cancelled: "ef-badge-neutral",
 };
-
-function formatDate(date: Date): string {
-  return new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-}
 
 export function WfhRequestList({ requests }: { requests: WfhRequestModel[] }) {
   const router = useRouter();
@@ -30,28 +27,41 @@ export function WfhRequestList({ requests }: { requests: WfhRequestModel[] }) {
   }
 
   if (requests.length === 0) {
-    return <p className="ef-small">No WFH requests yet.</p>;
+    return <p className="ef-empty">No work-from-home requests yet.</p>;
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      {requests.map((request) => (
-        <div key={request.id} className="ef-card flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="ef-subhead">{formatDate(request.wfhDate)}</span>
-            <span className={`ef-badge ${STATUS_BADGE[request.status]}`}>{request.status}</span>
-          </div>
-          {request.status === "pending" && (
-            <button
-              onClick={() => handleCancel(request.id)}
-              disabled={cancellingId === request.id}
-              className="ef-btn ef-btn-secondary"
-            >
-              {cancellingId === request.id ? "Cancelling..." : "Cancel"}
-            </button>
-          )}
-        </div>
-      ))}
-    </div>
+    <table className="ef-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Status</th>
+          <th>Requested</th>
+          <th aria-label="Actions" />
+        </tr>
+      </thead>
+      <tbody>
+        {requests.map((request) => (
+          <tr key={request.id}>
+            <td className="whitespace-nowrap font-medium">{formatDate(request.wfhDate, true)}</td>
+            <td>
+              <span className={`ef-badge capitalize ${STATUS_BADGE[request.status]}`}>{request.status}</span>
+            </td>
+            <td className="ef-caption whitespace-nowrap">{formatDate(request.requestedAt)}</td>
+            <td className="text-right">
+              {request.status === "pending" && (
+                <button
+                  onClick={() => handleCancel(request.id)}
+                  disabled={cancellingId === request.id}
+                  className="ef-btn ef-btn-secondary ef-btn-sm"
+                >
+                  {cancellingId === request.id ? "Cancelling..." : "Cancel"}
+                </button>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

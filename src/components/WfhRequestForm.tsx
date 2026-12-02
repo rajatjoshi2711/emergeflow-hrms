@@ -7,11 +7,13 @@ export function WfhRequestForm() {
   const router = useRouter();
   const [wfhDate, setWfhDate] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
+    setSubmitted(false);
     setSubmitting(true);
 
     try {
@@ -28,6 +30,7 @@ export function WfhRequestForm() {
       }
 
       setWfhDate("");
+      setSubmitted(true);
       router.refresh();
     } catch {
       setError("Could not reach the server. Try again.");
@@ -37,28 +40,26 @@ export function WfhRequestForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="ef-card flex flex-col gap-4">
-      <h2 className="ef-h3">New WFH request</h2>
-
-      <label className="flex flex-col gap-1 max-w-xs">
-        <span className="ef-small font-medium">Date</span>
-        <input
-          type="date"
-          required
-          value={wfhDate}
-          onChange={(e) => setWfhDate(e.target.value)}
-          className="rounded-[var(--radius-button)] border px-3 py-2 ef-small"
-          style={{ borderColor: "var(--border)" }}
-        />
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <label className="ef-label">
+        Date
+        <input type="date" required value={wfhDate} onChange={(e) => setWfhDate(e.target.value)} className="ef-input" />
       </label>
+
+      <p className="ef-caption">One day per request, today or later. Unused days carry over until 31 December.</p>
 
       {error && (
         <p className="ef-small" style={{ color: "var(--danger)" }}>
           {error}
         </p>
       )}
+      {submitted && (
+        <p className="ef-small" style={{ color: "var(--green-700)" }}>
+          Request sent to your approver.
+        </p>
+      )}
 
-      <button type="submit" disabled={submitting} className="ef-btn ef-btn-primary self-start">
+      <button type="submit" disabled={submitting} className="ef-btn ef-btn-primary">
         {submitting ? "Submitting..." : "Submit request"}
       </button>
     </form>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ROLE_HOME } from "@/lib/roles";
+import { Logo } from "@/components/Logo";
 import type { Role } from "@/generated/prisma/enums";
 
 export default function LoginPage() {
@@ -40,34 +41,41 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex flex-1 items-center justify-center py-16">
-      <div className="ef-card w-full max-w-sm">
-        <span className="ef-eyebrow">HRMS</span>
-        <h1 className="ef-h3 mt-2 mb-6">Sign in</h1>
+    <div className="ef-app-bg flex min-h-screen flex-1 flex-col items-center justify-center px-4 py-16">
+      <div className="mb-8 flex items-center gap-3">
+        <Logo />
+        <span className="h-5 w-px" style={{ background: "var(--border)" }} />
+        <span className="ef-small font-semibold" style={{ color: "var(--neutral-600)" }}>
+          HRMS
+        </span>
+      </div>
+      <div className="ef-panel w-full max-w-sm p-8">
+        <h1 className="ef-page-title">Sign in</h1>
+        <p className="ef-small mt-1 mb-6" style={{ color: "var(--text-secondary)" }}>
+          Use your work email. Your admin gives you your first password.
+        </p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1">
-            <span className="ef-small font-medium">Email</span>
+          <label className="ef-label">
+            Work email
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="rounded-[var(--radius-button)] border px-3 py-2 ef-small"
-              style={{ borderColor: "var(--border)" }}
+              className="ef-input"
               autoComplete="email"
             />
           </label>
 
-          <label className="flex flex-col gap-1">
-            <span className="ef-small font-medium">Password</span>
+          <label className="ef-label">
+            Password
             <input
               type="password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="rounded-[var(--radius-button)] border px-3 py-2 ef-small"
-              style={{ borderColor: "var(--border)" }}
+              className="ef-input"
               autoComplete="current-password"
             />
           </label>
@@ -78,7 +86,7 @@ export default function LoginPage() {
             </p>
           )}
 
-          <button type="submit" disabled={submitting} className="ef-btn ef-btn-primary mt-2">
+          <button type="submit" disabled={submitting} className="ef-btn ef-btn-primary mt-2 h-10">
             {submitting ? "Signing in..." : "Sign in"}
           </button>
         </form>

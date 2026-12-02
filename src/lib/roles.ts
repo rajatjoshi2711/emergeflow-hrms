@@ -5,3 +5,9 @@ export const ROLE_HOME: Record<Role, string> = {
   hr: "/hr",
   employee: "/employee",
 };
+
+export const ROLE_LABEL: Record<Role, string> = {
+  admin: "Admin",
+  hr: "HR",
+  employee: "Employee",
+};

@@ -1,83 +1,120 @@
+import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { LEAVE_TYPE_ID, getLeaveBalance, getWfhBalance } from "@/lib/leave";
-import { getHolidaysForYear, getHolidayPolicy, getFloatingSelections } from "@/lib/holidays";
-import { HeaderActions } from "@/components/HeaderActions";
+import { getHolidaysForYear } from "@/lib/holidays";
+import { LEAVE_ACCRUAL } from "@/lib/accrual";
+import { formatDate } from "@/lib/format";
+import { PageHeader, Panel } from "@/components/shell/PageHeader";
 import { BalanceCard } from "@/components/BalanceCard";
-import { LeaveRequestForm } from "@/components/LeaveRequestForm";
 import { LeaveRequestList } from "@/components/LeaveRequestList";
-import { WfhRequestForm } from "@/components/WfhRequestForm";
-import { WfhRequestList } from "@/components/WfhRequestList";
-import { HolidayCalendar } from "@/components/HolidayCalendar";
 
-export default async function EmployeeDashboard() {
+export default async function EmployeeOverview() {
   const session = await getSession();
   if (!session) return null;
 
   const year = new Date().getFullYear();
+  const today = new Date(new Date().toISOString().slice(0, 10));
 
-  const [plannedBalance, unplannedBalance, wfhBalance, requests, wfhRequests, holidays, policy, selections] =
-    await Promise.all([
-      getLeaveBalance(session.employeeId, LEAVE_TYPE_ID.planned, year),
-      getLeaveBalance(session.employeeId, LEAVE_TYPE_ID.unplanned, year),
-      getWfhBalance(session.employeeId, year),
-      prisma.leaveRequest.findMany({
-        where: { employeeId: session.employeeId },
-        include: { days: true, leaveType: true },
-        orderBy: { requestedAt: "desc" },
-      }),
-      prisma.wfhRequest.findMany({
-        where: { employeeId: session.employeeId },
-        orderBy: { requestedAt: "desc" },
-      }),
-      getHolidaysForYear(year),
-      getHolidayPolicy(year),
-      getFloatingSelections(session.employeeId, year),
-    ]);
+  const [employee, plannedBalance, unplannedBalance, wfhBalance, recentRequests, holidays] = await Promise.all([
+    prisma.employee.findUniqueOrThrow({
+      where: { id: session.employeeId },
+      include: { assignedAdmin: true },
+    }),
+    getLeaveBalance(session.employeeId, LEAVE_TYPE_ID.planned, year),
+    getLeaveBalance(session.employeeId, LEAVE_TYPE_ID.unplanned, year),
+    getWfhBalance(session.employeeId, year),
+    prisma.leaveRequest.findMany({
+      where: { employeeId: session.employeeId },
+      include: { days: true, leaveType: true },
+      orderBy: { requestedAt: "desc" },
+      take: 5,
+    }),
+    getHolidaysForYear(year),
+  ]);
 
-  const fixedHolidays = holidays.filter((h) => h.holidayType === "fixed");
-  const floatingHolidays = holidays.filter((h) => h.holidayType === "floating");
+  const accrual = LEAVE_ACCRUAL[employee.employmentType];
+  const leaveCadence =
+    accrual.cadence === "quarterly"
+      ? `${accrual.amountPerType} credited each quarter`
+      : `${accrual.amountPerType} credited each month`;
+  const upcoming = holidays.filter((h) => h.holidayType === "fixed" && h.holidayDate >= today).slice(0, 4);
 
   return (
-    <div className="ef-container-product flex flex-col gap-6 py-12">
-      <div className="flex items-center justify-between">
-        <div>
-          <span className="ef-eyebrow">Employee</span>
-          <h1 className="ef-page">{session.name}</h1>
-          <p className="ef-caption">{session.employeeCode}</p>
+    <>
+      <PageHeader
+        title={`Good to see you, ${employee.name.split(" ")[0]}`}
+        description={`Balances for ${year}. Anything unused lapses on 31 December.`}
+        actions={
+          <div className="flex gap-2">
+            <Link href="/employee/wfh" className="ef-btn ef-btn-secondary">
+              Request WFH
+            </Link>
+            <Link href="/employee/leave" className="ef-btn ef-btn-primary">
+              Request leave
+            </Link>
+          </div>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <BalanceCard label="Planned leave" balance={plannedBalance} cadence={leaveCadence} />
+        <BalanceCard label="Unplanned leave" balance={unplannedBalance} cadence={leaveCadence} />
+        <BalanceCard label="Work from home" balance={wfhBalance} cadence="2 credited each month" />
+      </div>
+
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[1fr_320px]">
+        <Panel
+          title="Recent leave requests"
+          actions={
+            <Link href="/employee/leave" className="ef-btn ef-btn-text ef-btn-sm">
+              View all
+            </Link>
+          }
+          flush
+        >
+          <LeaveRequestList requests={recentRequests} />
+        </Panel>
+
+        <div className="flex flex-col gap-6">
+          <Panel title="Your details">
+            <dl className="ef-small grid grid-cols-[110px_1fr] gap-y-2">
+              <dt style={{ color: "var(--text-secondary)" }}>Employee ID</dt>
+              <dd style={{ fontFamily: "var(--font-mono-token)" }}>{employee.employeeCode}</dd>
+              <dt style={{ color: "var(--text-secondary)" }}>Type</dt>
+              <dd>{employee.employmentType === "intern" ? "Intern" : "Full time"}</dd>
+              <dt style={{ color: "var(--text-secondary)" }}>Joined</dt>
+              <dd>{formatDate(employee.joinDate, true)}</dd>
+              <dt style={{ color: "var(--text-secondary)" }}>Approver</dt>
+              <dd>{employee.assignedAdmin?.name ?? (employee.role === "admin" ? "Not needed" : "Unassigned")}</dd>
+            </dl>
+          </Panel>
+
+          <Panel
+            title="Upcoming holidays"
+            actions={
+              <Link href="/employee/holidays" className="ef-btn ef-btn-text ef-btn-sm">
+                Calendar
+              </Link>
+            }
+          >
+            {upcoming.length === 0 ? (
+              <p className="ef-small" style={{ color: "var(--text-secondary)" }}>
+                No more fixed holidays this year.
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {upcoming.map((holiday) => (
+                  <li key={holiday.id} className="ef-small flex justify-between gap-3">
+                    <span className="font-medium">{holiday.name}</span>
+                    <span style={{ color: "var(--text-secondary)" }}>{formatDate(holiday.holidayDate)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
         </div>
-        <HeaderActions />
       </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <BalanceCard label="Planned leave" balance={plannedBalance} />
-        <BalanceCard label="Unplanned leave" balance={unplannedBalance} />
-        <BalanceCard label="Work from home" balance={wfhBalance} />
-      </div>
-
-      <LeaveRequestForm />
-
-      <div>
-        <h2 className="ef-h3 mb-3">Request history</h2>
-        <LeaveRequestList requests={requests} />
-      </div>
-
-      <WfhRequestForm />
-
-      <div>
-        <h2 className="ef-h3 mb-3">WFH history</h2>
-        <WfhRequestList requests={wfhRequests} />
-      </div>
-
-      <div>
-        <h2 className="ef-h3 mb-3">Holidays</h2>
-        <HolidayCalendar
-          fixedHolidays={fixedHolidays}
-          floatingHolidays={floatingHolidays}
-          selectedHolidayIds={selections.map((s) => s.holidayId)}
-          cap={policy?.maxFloatingHolidaysPerEmp ?? 0}
-        />
-      </div>
-    </div>
+    </>
   );
 }
