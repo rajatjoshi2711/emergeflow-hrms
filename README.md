@@ -21,7 +21,7 @@ first if you are changing accrual, lapsing, or approval behaviour.
 ```bash
 npm install
 cp .env.example .env   # then fill in the values
-npx prisma db push     # create tables
+npx prisma migrate deploy   # create tables from prisma/migrations
 npx prisma db seed     # create dev accounts
 npm run dev
 ```
@@ -54,6 +54,37 @@ because two of them are admins.
 | `hr@company.com` | hr | read-only roster access, cannot approve |
 | `employee.ft@company.com` | employee | full-time |
 | `employee.intern@company.com` | employee | intern |
+
+## Changing the schema
+
+Schema changes go through migrations, so every change is reviewable in git and
+reproducible. Do not use `prisma db push` against a shared database - it applies
+changes without recording them, which is how this project ran until October 2026.
+
+```bash
+# 1. edit prisma/schema.prisma, then generate and apply a migration to your dev DB
+npx prisma migrate dev --name describe_the_change
+
+# 2. review prisma/migrations/<timestamp>_describe_the_change/migration.sql
+#    and commit it alongside the schema change
+
+# 3. apply to production
+DATABASE_URL="<production url>" npx prisma migrate deploy
+```
+
+Point `migrate dev` at a development database, never production - it can offer
+to reset the database if it detects drift. It needs to create a temporary shadow
+database, which Neon allows.
+
+`prisma/migrations/0_init` is a baseline: it was generated from the schema as it
+already existed in production and marked applied there with
+`prisma migrate resolve --applied 0_init`, so it never ran against production.
+It does build a correct database from empty, which is what `migrate deploy` uses
+it for on a fresh environment.
+
+`scripts/migrate-timestamptz.ts` predates the migration history and is kept for
+the record only. Production has already been converted, and the baseline
+includes the result.
 
 ## Creating accounts
 
