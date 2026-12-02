@@ -42,12 +42,9 @@ export default function LoginPage() {
 
   return (
     <div className="ef-app-bg flex min-h-screen flex-1 flex-col items-center justify-center px-4 py-16">
-      <div className="mb-8 flex items-center gap-3">
-        <Logo />
-        <span className="h-5 w-px" style={{ background: "var(--border)" }} />
-        <span className="ef-small font-semibold" style={{ color: "var(--neutral-600)" }}>
-          HRMS
-        </span>
+      <div className="mb-8 flex flex-col items-center gap-3">
+        <Logo height={48} />
+        <span className="ef-eyebrow">HRMS</span>
       </div>
       <div className="ef-panel w-full max-w-sm p-8">
         <h1 className="ef-page-title">Sign in</h1>

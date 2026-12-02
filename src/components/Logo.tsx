@@ -1,29 +1,22 @@
+import Image from "next/image";
+
+// Intrinsic size of /public/brand/emergeflow-lockup.png. Width is always
+// derived from height so the lockup is never stretched.
+const WIDTH = 878;
+const HEIGHT = 186;
+
 /**
- * EmergeFlow lockup.
- *
- * PLACEHOLDER: the design system forbids hand-drawn approximations of the
- * connected-node mark, and the official files are not in the repo yet. This is
- * the approved stand-in - the wordmark set in Sora, with "Flow" in brand green.
- *
- * To use the real logo: put the official `emergeflow-lockup-light.svg` in
- * /public/brand/ and replace the <span> below with
- *   <img src="/brand/emergeflow-lockup-light.svg" alt="EmergeFlow" height={24} />
- * Keep it at 24px tall or more, and never stretch or recolor it.
+ * EmergeFlow lockup: mark, wordmark, and tagline. Design-system rules: keep it
+ * at least 24px tall, on white or a light surface, and never recolor or crop it.
  */
-export function Logo() {
+export function Logo({ height = 32 }: { height?: number }) {
   return (
-    <span
-      aria-label="EmergeFlow"
-      style={{
-        fontFamily: "var(--font-display)",
-        fontWeight: 700,
-        fontSize: 20,
-        lineHeight: 1,
-        letterSpacing: "-0.01em",
-        color: "var(--blue-500)",
-      }}
-    >
-      Emerge<span style={{ color: "var(--green-500)" }}>Flow</span>
-    </span>
+    <Image
+      src="/brand/emergeflow-lockup.png"
+      alt="EmergeFlow"
+      width={Math.round((height * WIDTH) / HEIGHT)}
+      height={height}
+      priority
+    />
   );
 }
