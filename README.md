@@ -154,6 +154,7 @@ one place - `LEAVE_ACCRUAL` in `src/lib/accrual.ts`:
 | Full-time | quarterly | 2 | 8 |
 | Intern | monthly | 1 | 12 |
 | WFH (everyone) | monthly | 2 | 24 |
+| Menstrual WFH (female employees and interns) | monthly | 2 | lapses quarterly |
 
 A credit covers the period it opens, so anyone already employed on 1 April gets
 the full quarter. Only the period an employee *joins partway through* is
@@ -163,6 +164,18 @@ of Q1, then a full 2 on 1 April.
 
 Each run credits every period the employee is still owed for the current year,
 not just today's, so a missed cron run is picked up by the next one.
+
+**Menstrual WFH.** A separate balance from regular WFH, for anyone recorded as
+female, full-time or intern. It is booked without a reason and approved on the
+spot, so it never appears in an approver's queue, and the attendance view shows
+it as plain "working from home". Unused days lapse at the end of each quarter.
+That lapse needs no job: the balance is computed from this quarter's ledger
+entries only. An upcoming day can be cancelled, which writes an adjustment back.
+
+**Gender** (female or male) is required when onboarding someone. People onboarded
+before it was collected have none recorded until an admin sets it on the People
+page; recording someone as female credits their menstrual WFH for the quarter
+straight away, and so does onboarding a female hire.
 
 **Lapsing.** Nothing lapses mid-year. Balances carry forward until 31 December,
 when a single job zeroes out everything unused.

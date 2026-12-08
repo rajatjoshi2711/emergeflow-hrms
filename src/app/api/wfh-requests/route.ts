@@ -2,14 +2,24 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { getWfhBalance } from "@/lib/leave";
+import { getMenstrualWfhBalance, getWfhBalance } from "@/lib/leave";
+import { quarterBounds } from "@/lib/leave-rules";
 
 const WFH_REASON_MAX_LENGTH = 500;
+// Stored instead of asking: nobody should have to explain a menstrual day.
+const MENSTRUAL_REASON = "Menstrual WFH";
 
-const createRequestSchema = z.object({
-  wfhDate: z.string(),
-  reason: z.string().trim().min(1).max(WFH_REASON_MAX_LENGTH),
-});
+const createRequestSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("regular"),
+    wfhDate: z.string(),
+    reason: z.string().trim().min(1).max(WFH_REASON_MAX_LENGTH),
+  }),
+  z.object({
+    kind: z.literal("menstrual"),
+    wfhDate: z.string(),
+  }),
+]);
 
 function startOfToday(): Date {
   const now = new Date();
@@ -23,7 +33,8 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => null);
-  const parsed = createRequestSchema.safeParse(body);
+  // Requests from before menstrual WFH existed carry no kind; they are regular.
+  const parsed = createRequestSchema.safeParse(body && typeof body === "object" ? { kind: "regular", ...body } : body);
   if (!parsed.success) {
     const reasonIssue = parsed.error.issues.find((issue) => issue.path[0] === "reason");
     return NextResponse.json(
@@ -41,19 +52,69 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid date" }, { status: 400 });
   }
 
+  const alreadyBooked = await prisma.wfhRequest.findFirst({
+    where: { employeeId: session.employeeId, wfhDate, status: { in: ["pending", "approved"] } },
+  });
+  if (alreadyBooked) {
+    return NextResponse.json({ error: "You already have work from home booked for that day" }, { status: 400 });
+  }
+
   const today = startOfToday();
+
+  if (parsed.data.kind === "menstrual") {
+    const employee = await prisma.employee.findUnique({ where: { id: session.employeeId } });
+    if (employee?.gender !== "female") {
+      return NextResponse.json({ error: "Menstrual WFH is not available on your account" }, { status: 403 });
+    }
+
+    // Days lapse at quarter end, so a day can only be taken in the quarter it belongs to.
+    const { start, end } = quarterBounds(today);
+    if (wfhDate.getTime() < start.getTime() || wfhDate.getTime() >= end.getTime()) {
+      return NextResponse.json({ error: "Pick a day in the current quarter" }, { status: 400 });
+    }
+
+    const balance = await getMenstrualWfhBalance(session.employeeId, today);
+    if (balance.available < 1) {
+      return NextResponse.json({ error: "No menstrual WFH days left this quarter" }, { status: 400 });
+    }
+
+    // Auto-approved: recorded and debited in one step, with no approver.
+    const [wfhRequest] = await prisma.$transaction([
+      prisma.wfhRequest.create({
+        data: {
+          employeeId: session.employeeId,
+          kind: "menstrual",
+          wfhDate,
+          reason: MENSTRUAL_REASON,
+          status: "approved",
+          decidedAt: new Date(),
+        },
+      }),
+      prisma.wfhLedgerEntry.create({
+        data: {
+          employeeId: session.employeeId,
+          kind: "menstrual",
+          entryType: "debit",
+          amount: 1,
+          effectiveDate: wfhDate,
+          reason: "Menstrual WFH taken",
+        },
+      }),
+    ]);
+    return NextResponse.json({ request: wfhRequest }, { status: 201 });
+  }
+
   if (wfhDate.getTime() < today.getTime()) {
     return NextResponse.json({ error: "WFH can't be requested for past dates" }, { status: 400 });
   }
 
-  const year = wfhDate.getUTCFullYear();
-  const balance = await getWfhBalance(session.employeeId, year);
+  const balance = await getWfhBalance(session.employeeId, wfhDate.getUTCFullYear());
   if (balance.available < 1) {
     return NextResponse.json({ error: "No WFH days available this year" }, { status: 400 });
   }
 
   const wfhRequest = await prisma.wfhRequest.create({
-    data: { employeeId: session.employeeId, wfhDate, reason: parsed.data.reason },
+    data: { employeeId: session.employeeId, kind: "regular", wfhDate, reason: parsed.data.reason },
   });
 
   return NextResponse.json({ request: wfhRequest }, { status: 201 });

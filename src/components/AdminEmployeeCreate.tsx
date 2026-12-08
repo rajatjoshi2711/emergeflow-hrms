@@ -13,6 +13,8 @@ export function AdminEmployeeCreate({ admins }: { admins: EmployeeModel[] }) {
   const [employeeCode, setEmployeeCode] = useState("");
   const [role, setRole] = useState<"admin" | "hr" | "employee">("employee");
   const [employmentType, setEmploymentType] = useState<"full_time" | "intern">("full_time");
+  // Deliberately starts empty: the admin has to choose, never inherits a default.
+  const [gender, setGender] = useState<"" | "female" | "male">("");
   const [joinDate, setJoinDate] = useState(new Date().toISOString().slice(0, 10));
   const [assignedAdminId, setAssignedAdminId] = useState(admins[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +27,10 @@ export function AdminEmployeeCreate({ admins }: { admins: EmployeeModel[] }) {
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
+    if (!gender) {
+      setError("Choose a gender.");
+      return;
+    }
     setSubmitting(true);
     try {
       const response = await fetch("/api/admin/employees", {
@@ -36,6 +42,7 @@ export function AdminEmployeeCreate({ admins }: { admins: EmployeeModel[] }) {
           employeeCode,
           role,
           employmentType,
+          gender,
           joinDate,
           assignedAdminId: needsApprover ? assignedAdminId : null,
         }),
@@ -51,6 +58,7 @@ export function AdminEmployeeCreate({ admins }: { admins: EmployeeModel[] }) {
       setName("");
       setEmail("");
       setEmployeeCode("");
+      setGender("");
       router.refresh();
     } catch {
       setError("Could not reach the server. Try again.");
@@ -136,6 +144,21 @@ export function AdminEmployeeCreate({ admins }: { admins: EmployeeModel[] }) {
             </select>
           </label>
           <label className="ef-label">
+            Gender
+            <select
+              required
+              value={gender}
+              onChange={(e) => setGender(e.target.value as typeof gender)}
+              className="ef-input"
+            >
+              <option value="" disabled>
+                Choose
+              </option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+            </select>
+          </label>
+          <label className="ef-label">
             Join date
             <input type="date" required value={joinDate} onChange={(e) => setJoinDate(e.target.value)} className="ef-input" />
           </label>
@@ -163,7 +186,7 @@ export function AdminEmployeeCreate({ admins }: { admins: EmployeeModel[] }) {
             {needsApprover
               ? "Their leave and work-from-home requests go to the approving admin."
               : "Admins approve for the people assigned to them and have no approver of their own."}{" "}
-            A password is generated for them.
+            Female employees and interns also get 2 menstrual WFH days a month. A password is generated for them.
           </p>
           <button type="submit" disabled={submitting} className="ef-btn ef-btn-primary">
             {submitting ? "Creating..." : "Create account"}

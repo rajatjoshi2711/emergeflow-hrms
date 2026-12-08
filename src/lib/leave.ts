@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { quarterBounds } from "@/lib/leave-rules";
 import type { DayPart, LeaveCode } from "@/generated/prisma/enums";
 
 export const LEAVE_TYPE_ID: Record<LeaveCode, number> = {
@@ -144,6 +145,7 @@ export async function getWfhBalance(employeeId: string, year: number): Promise<L
   const requests = await prisma.wfhRequest.findMany({
     where: {
       employeeId,
+      kind: "regular",
       status: "pending",
       wfhDate: { gte: new Date(Date.UTC(year, 0, 1)), lt: new Date(Date.UTC(year + 1, 0, 1)) },
     },
@@ -155,6 +157,34 @@ export async function getWfhBalance(employeeId: string, year: number): Promise<L
   const pending = requests.length;
 
   return { creditedTotal, used, lapsed, pending, available: creditedTotal - used - lapsed - pending };
+}
+
+export type MenstrualWfhBalance = {
+  credited: number;
+  used: number;
+  available: number;
+  /** First day of the next quarter, when anything unused lapses. */
+  lapsesOn: Date;
+};
+
+/**
+ * Menstrual WFH for the quarter containing `today`. Computed straight from the
+ * ledger rather than a cached balance row: only this quarter's entries count,
+ * which is what makes unused days lapse at quarter end without a lapse job.
+ */
+export async function getMenstrualWfhBalance(employeeId: string, today: Date): Promise<MenstrualWfhBalance> {
+  const { start, end } = quarterBounds(today);
+  const entries = await prisma.wfhLedgerEntry.groupBy({
+    by: ["entryType"],
+    where: { employeeId, kind: "menstrual", effectiveDate: { gte: start, lt: end } },
+    _sum: { amount: true },
+  });
+  const total = (type: string) => Number(entries.find((e) => e.entryType === type)?._sum.amount ?? 0);
+
+  const credited = total("credit");
+  // A cancelled day comes back as an adjustment, so it nets off what was used.
+  const used = total("debit") - total("adjustment");
+  return { credited, used, available: credited - used, lapsesOn: end };
 }
 
 async function loadPendingWfhRequestForAdmin(requestId: string, adminId: string) {

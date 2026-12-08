@@ -2,14 +2,17 @@ import { prisma } from "@/lib/db";
 import {
   FULL_TIME_QUARTERLY_LEAVE_PER_TYPE,
   INTERN_MONTHLY_LEAVE_PER_TYPE,
+  MONTHLY_MENSTRUAL_WFH_CREDIT,
   MONTHLY_WFH_CREDIT,
   type Cadence,
   accrualPeriodStarts,
   creditForPeriod,
+  menstrualAccrualPeriodStarts,
   toUtcDateOnly,
 } from "@/lib/leave-rules";
 import { LEAVE_TYPE_ID } from "@/lib/leave";
 import type { EmploymentType } from "@/generated/prisma/enums";
+import type { EmployeeModel } from "@/generated/prisma/models/Employee";
 
 /** The one place the full-time vs intern difference lives. */
 export const LEAVE_ACCRUAL: Record<EmploymentType, { cadence: Cadence; amountPerType: number }> = {
@@ -48,7 +51,7 @@ async function creditLeave(
 async function creditWfh(employeeId: string, amount: number, periodStart: Date, reason: string) {
   await prisma.$transaction([
     prisma.wfhLedgerEntry.create({
-      data: { employeeId, entryType: "credit", amount, effectiveDate: periodStart, reason },
+      data: { employeeId, kind: "regular", entryType: "credit", amount, effectiveDate: periodStart, reason },
     }),
     prisma.wfhBalance.upsert({
       where: { employeeId_year: { employeeId, year: periodStart.getUTCFullYear() } },
@@ -112,7 +115,8 @@ export async function runWfhAccrual(today: Date): Promise<AccrualSummary> {
 
     for (const periodStart of periods) {
       const existing = await prisma.wfhLedgerEntry.findFirst({
-        where: { employeeId: employee.id, entryType: "credit", effectiveDate: periodStart },
+        // kind matters: menstrual credits land on the same 1st-of-month date.
+        where: { employeeId: employee.id, kind: "regular", entryType: "credit", effectiveDate: periodStart },
       });
       if (existing) continue;
 
@@ -129,6 +133,49 @@ export async function runWfhAccrual(today: Date): Promise<AccrualSummary> {
     }
   }
 
+  return { employeesProcessed: employees.length, creditsWritten };
+}
+
+/**
+ * Credits the menstrual WFH one female employee is owed this quarter and has
+ * not had yet. Safe to call any time: on the monthly cron, at onboarding, and
+ * when an admin records someone's gender after the fact.
+ */
+export async function creditMenstrualWfh(employee: EmployeeModel, today: Date): Promise<number> {
+  if (employee.gender !== "female" || employee.status !== "active") return 0;
+
+  const joinDate = toUtcDateOnly(employee.joinDate);
+  let creditsWritten = 0;
+  for (const periodStart of menstrualAccrualPeriodStarts(joinDate, toUtcDateOnly(today))) {
+    const existing = await prisma.wfhLedgerEntry.findFirst({
+      where: { employeeId: employee.id, kind: "menstrual", entryType: "credit", effectiveDate: periodStart },
+    });
+    if (existing) continue;
+
+    const amount = creditForPeriod(MONTHLY_MENSTRUAL_WFH_CREDIT, periodStart, "monthly", joinDate);
+    if (amount <= 0) continue;
+
+    await prisma.wfhLedgerEntry.create({
+      data: {
+        employeeId: employee.id,
+        kind: "menstrual",
+        entryType: "credit",
+        amount,
+        effectiveDate: periodStart,
+        reason: amount !== MONTHLY_MENSTRUAL_WFH_CREDIT ? "Prorated accrual (joined mid-month)" : "Monthly accrual",
+      },
+    });
+    creditsWritten++;
+  }
+  return creditsWritten;
+}
+
+export async function runMenstrualWfhAccrual(today: Date): Promise<AccrualSummary> {
+  const employees = await prisma.employee.findMany({ where: { status: "active", gender: "female" } });
+  let creditsWritten = 0;
+  for (const employee of employees) {
+    creditsWritten += await creditMenstrualWfh(employee, today);
+  }
   return { employeesProcessed: employees.length, creditsWritten };
 }
 

@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
   FULL_TIME_QUARTERLY_LEAVE_PER_TYPE,
   INTERN_MONTHLY_LEAVE_PER_TYPE,
+  MONTHLY_MENSTRUAL_WFH_CREDIT,
   MONTHLY_WFH_CREDIT,
   accrualPeriodStarts,
   creditForPeriod,
   isMonthStart,
   isQuarterStart,
+  menstrualAccrualPeriodStarts,
   nextPeriodStart,
   periodStartFor,
+  quarterBounds,
   roundToHalf,
   toUtcDateOnly,
 } from "./leave-rules";
@@ -159,5 +162,32 @@ describe("a full-time employee joining mid-quarter, across the year", () => {
 
     expect(amounts).toEqual([1, 2, 2, 2]);
     expect(amounts.reduce((a, b) => a + b, 0)).toBe(7);
+  });
+});
+
+describe("menstrual WFH", () => {
+  it("credits 2 days a month", () => {
+    expect(MONTHLY_MENSTRUAL_WFH_CREDIT).toBe(2);
+  });
+
+  it("knows the bounds of the current quarter", () => {
+    const { start, end } = quarterBounds(utc("2026-11-17"));
+    expect(ymd(start)).toBe("2026-10-01");
+    expect(ymd(end)).toBe("2027-01-01");
+  });
+
+  it("only credits months in the current quarter, since earlier ones have lapsed", () => {
+    const periods = menstrualAccrualPeriodStarts(utc("2024-03-01"), utc("2026-11-17"));
+    expect(periods.map(ymd)).toEqual(["2026-10-01", "2026-11-01"]);
+  });
+
+  it("starts from the join month for someone who joined this quarter", () => {
+    const periods = menstrualAccrualPeriodStarts(utc("2026-11-10"), utc("2026-12-01"));
+    expect(periods.map(ymd)).toEqual(["2026-11-01", "2026-12-01"]);
+  });
+
+  it("drops last quarter's months the day a new quarter opens", () => {
+    const periods = menstrualAccrualPeriodStarts(utc("2026-01-01"), utc("2026-10-01"));
+    expect(periods.map(ymd)).toEqual(["2026-10-01"]);
   });
 });

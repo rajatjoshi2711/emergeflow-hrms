@@ -9,6 +9,7 @@ const createSchema = z.object({
   employeeCode: z.string().min(1),
   role: z.enum(["admin", "hr", "employee"]),
   employmentType: z.enum(["full_time", "intern"]),
+  gender: z.enum(["female", "male"]),
   joinDate: z.string(),
   assignedAdminId: z.string().optional().nullable(),
 });

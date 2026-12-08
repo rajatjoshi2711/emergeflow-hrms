@@ -1,7 +1,10 @@
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { getWfhBalance } from "@/lib/leave";
+import { getMenstrualWfhBalance, getWfhBalance } from "@/lib/leave";
+import { quarterBounds } from "@/lib/leave-rules";
+import { formatDate } from "@/lib/format";
 import { PageHeader, Panel } from "@/components/shell/PageHeader";
+import { BalanceCard } from "@/components/BalanceCard";
 import { WfhRequestForm } from "@/components/WfhRequestForm";
 import { WfhRequestList } from "@/components/WfhRequestList";
 
@@ -9,8 +12,10 @@ export default async function WfhPage() {
   const session = await getSession();
   if (!session) return null;
 
-  const year = new Date().getFullYear();
-  const [balance, requests] = await Promise.all([
+  const now = new Date();
+  const year = now.getFullYear();
+  const [employee, balance, requests] = await Promise.all([
+    prisma.employee.findUniqueOrThrow({ where: { id: session.employeeId } }),
     getWfhBalance(session.employeeId, year),
     prisma.wfhRequest.findMany({
       where: { employeeId: session.employeeId },
@@ -18,15 +23,40 @@ export default async function WfhPage() {
     }),
   ]);
 
+  const isFemale = employee.gender === "female";
+  const menstrual = isFemale ? await getMenstrualWfhBalance(session.employeeId, now) : null;
+  const quarter = quarterBounds(now);
+  // The last day the menstrual balance covers, for the date picker and the copy.
+  const quarterLastDay = new Date(quarter.end.getTime() - 24 * 60 * 60 * 1000);
+
   return (
     <>
-      <PageHeader
-        title="Work from home"
-        description={`${balance.available} days available in ${year}. Two are credited each month.`}
-      />
+      <PageHeader title="Work from home" description={`Balances for ${year}.`} />
+
+      <div className={`mb-6 grid grid-cols-1 gap-4 ${menstrual ? "md:grid-cols-2" : "md:max-w-md"}`}>
+        <BalanceCard label="Work from home" balance={balance} cadence="2 credited each month. Unused days carry over to 31 December." />
+        {menstrual && (
+          <BalanceCard
+            label="Menstrual WFH"
+            balance={{ creditedTotal: menstrual.credited, used: menstrual.used, lapsed: 0, pending: 0, available: menstrual.available }}
+            cadence={`2 credited each month, no approval needed. Unused days lapse after ${formatDate(quarterLastDay)}.`}
+          />
+        )}
+      </div>
+
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[360px_1fr]">
         <Panel title="New request">
-          <WfhRequestForm />
+          <WfhRequestForm
+            menstrual={
+              menstrual
+                ? {
+                    available: menstrual.available,
+                    minDate: quarter.start.toISOString().slice(0, 10),
+                    maxDate: quarterLastDay.toISOString().slice(0, 10),
+                  }
+                : null
+            }
+          />
         </Panel>
         <Panel title="All requests" flush>
           <WfhRequestList requests={requests} />

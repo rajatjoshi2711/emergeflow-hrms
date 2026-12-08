@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { LEAVE_TYPE_ID, getLeaveBalance, getWfhBalance } from "@/lib/leave";
+import { LEAVE_TYPE_ID, getLeaveBalance, getMenstrualWfhBalance, getWfhBalance } from "@/lib/leave";
 import { getHolidaysForYear } from "@/lib/holidays";
 import { LEAVE_ACCRUAL } from "@/lib/accrual";
 import { formatDate } from "@/lib/format";
@@ -33,6 +33,7 @@ export default async function EmployeeOverview() {
     getHolidaysForYear(year),
   ]);
 
+  const menstrual = employee.gender === "female" ? await getMenstrualWfhBalance(session.employeeId, new Date()) : null;
   const accrual = LEAVE_ACCRUAL[employee.employmentType];
   const leaveCadence =
     accrual.cadence === "quarterly"
@@ -57,10 +58,17 @@ export default async function EmployeeOverview() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className={`grid grid-cols-1 gap-4 ${menstrual ? "md:grid-cols-2 2xl:grid-cols-4" : "md:grid-cols-3"}`}>
         <BalanceCard label="Planned leave" balance={plannedBalance} cadence={leaveCadence} />
         <BalanceCard label="Unplanned leave" balance={unplannedBalance} cadence={leaveCadence} />
         <BalanceCard label="Work from home" balance={wfhBalance} cadence="2 credited each month" />
+        {menstrual && (
+          <BalanceCard
+            label="Menstrual WFH"
+            balance={{ creditedTotal: menstrual.credited, used: menstrual.used, lapsed: 0, pending: 0, available: menstrual.available }}
+            cadence="2 each month, lapse at quarter end"
+          />
+        )}
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[1fr_320px]">

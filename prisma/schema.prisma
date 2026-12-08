@@ -22,6 +22,11 @@ enum EmploymentType {
   intern
 }
 
+enum Gender {
+  female
+  male
+}
+
 enum EmployeeStatus {
   active
   exited
@@ -35,6 +40,8 @@ model Employee {
   passwordHash   String         @map("password_hash")
   role           Role           @default(employee)
   employmentType EmploymentType @map("employment_type")
+  // Required for new hires; null only for people onboarded before it was collected.
+  gender         Gender?
   joinDate       DateTime       @map("join_date") @db.Date
   status         EmployeeStatus @default(active)
 
@@ -168,10 +175,20 @@ model LeaveRequestDay {
 
 // ---------------------------------------------------------------------------
 // Work from home
+//
+// Regular WFH: 2 a month for everyone, needs approval, rolls over to 31 Dec.
+// Menstrual WFH: 2 a month for female employees, auto-approved, and unused days
+// lapse at the end of each quarter. The two never share a balance.
 // ---------------------------------------------------------------------------
+
+enum WfhKind {
+  regular
+  menstrual
+}
 
 model WfhRequest {
   id          String        @id @default(uuid())
+  kind        WfhKind       @default(regular)
   employeeId  String        @map("employee_id")
   employee    Employee      @relation("WfhRequester", fields: [employeeId], references: [id])
   wfhDate     DateTime      @map("wfh_date") @db.Date
@@ -189,6 +206,7 @@ model WfhRequest {
 
 model WfhLedgerEntry {
   id            String          @id @default(uuid())
+  kind          WfhKind         @default(regular)
   employeeId    String          @map("employee_id")
   employee      Employee        @relation(fields: [employeeId], references: [id])
   entryType     LedgerEntryType @map("entry_type")

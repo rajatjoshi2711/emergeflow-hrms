@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
-import type { EmploymentType, Role } from "@/generated/prisma/enums";
+import { creditMenstrualWfh } from "@/lib/accrual";
+import type { EmploymentType, Gender, Role } from "@/generated/prisma/enums";
 import type { EmployeeModel } from "@/generated/prisma/models/Employee";
 
 export type CreateEmployeeInput = {
@@ -10,6 +11,7 @@ export type CreateEmployeeInput = {
   employeeCode: string;
   role: Role;
   employmentType: EmploymentType;
+  gender: Gender;
   joinDate: Date;
   /** Employee id of the approving admin. Required for non-admins. */
   assignedAdminId?: string | null;
@@ -74,10 +76,15 @@ export async function createEmployee(input: CreateEmployeeInput): Promise<Create
       passwordHash,
       role: input.role,
       employmentType: input.employmentType,
+      gender: input.gender,
       joinDate: input.joinDate,
       assignedAdminId,
     },
   });
+
+  // Credit this quarter's menstrual WFH now rather than at the next monthly run,
+  // since anything owed for the joining quarter would lapse before then.
+  await creditMenstrualWfh(employee, new Date());
 
   return { ok: true, employee, password, generated };
 }

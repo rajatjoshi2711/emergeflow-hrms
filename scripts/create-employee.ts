@@ -14,6 +14,7 @@
  *   --code         required, unique employee code shown on their dashboard
  *   --role         admin | hr | employee            (default: employee)
  *   --type         full_time | intern               (default: full_time)
+ *   --gender       female | male                    required
  *   --join-date    YYYY-MM-DD                       (default: today)
  *   --assign-admin employee code of their approving admin (required unless --role admin)
  *   --password     set explicitly; omit to have one generated and printed
@@ -24,10 +25,11 @@
 import "dotenv/config";
 import { prisma } from "../src/lib/db";
 import { createEmployee } from "../src/lib/employees";
-import type { EmploymentType, Role } from "../src/generated/prisma/enums";
+import type { EmploymentType, Gender, Role } from "../src/generated/prisma/enums";
 
 const ROLES = ["admin", "hr", "employee"] as const;
 const TYPES = ["full_time", "intern"] as const;
+const GENDERS = ["female", "male"] as const;
 
 function arg(name: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`);
@@ -45,6 +47,7 @@ async function main() {
   const code = arg("code")?.trim();
   const role = (arg("role") ?? "employee") as Role;
   const employmentType = (arg("type") ?? "full_time") as EmploymentType;
+  const gender = arg("gender") as Gender | undefined;
   const joinDateRaw = arg("join-date");
   const assignAdminCode = arg("assign-admin")?.trim();
   const explicitPassword = arg("password");
@@ -54,6 +57,7 @@ async function main() {
   if (!code) fail("--code is required");
   if (!ROLES.includes(role as (typeof ROLES)[number])) fail(`--role must be one of ${ROLES.join(", ")}`);
   if (!TYPES.includes(employmentType as (typeof TYPES)[number])) fail(`--type must be one of ${TYPES.join(", ")}`);
+  if (!gender || !GENDERS.includes(gender)) fail(`--gender is required: ${GENDERS.join(" or ")}`);
 
   const joinDate = joinDateRaw ? new Date(`${joinDateRaw}T00:00:00.000Z`) : new Date();
   if (Number.isNaN(joinDate.getTime())) fail("--join-date must be YYYY-MM-DD");
@@ -76,6 +80,7 @@ async function main() {
     employeeCode: code,
     role,
     employmentType,
+    gender,
     joinDate,
     assignedAdminId,
     password: explicitPassword,

@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { runLeaveAccrual, runWfhAccrual } from "@/lib/accrual";
+import { runLeaveAccrual, runMenstrualWfhAccrual, runWfhAccrual } from "@/lib/accrual";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 
 /**
- * Runs on the 1st of every month. Both runners work out which periods each
- * employee is owed (quarterly for full-time, monthly for interns, monthly WFH
- * for everyone) and skip anything already credited, so this is safe to call
- * on any date and safe to re-run.
+ * Runs on the 1st of every month. Each runner works out which periods each
+ * employee is owed (leave quarterly for full-time and monthly for interns, WFH
+ * monthly for everyone, menstrual WFH monthly for female employees) and skips
+ * anything already credited, so this is safe to call on any date and re-run.
  */
 export async function GET(request: NextRequest) {
   if (!isAuthorizedCronRequest(request)) {
@@ -17,6 +17,7 @@ export async function GET(request: NextRequest) {
   const today = new Date();
   const leave = await runLeaveAccrual(today);
   const wfh = await runWfhAccrual(today);
+  const menstrualWfh = await runMenstrualWfhAccrual(today);
 
-  return NextResponse.json({ leave, wfh });
+  return NextResponse.json({ leave, wfh, menstrualWfh });
 }

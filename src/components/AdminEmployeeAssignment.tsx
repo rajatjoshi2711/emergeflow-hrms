@@ -10,19 +10,20 @@ export function AdminEmployeeAssignment({
   employees,
   admins,
 }: {
+  /** Everyone, admins included - gender applies to all of them. */
   employees: EmployeeModel[];
   admins: EmployeeModel[];
 }) {
   const router = useRouter();
   const [savingId, setSavingId] = useState<string | null>(null);
 
-  async function handleChange(employeeId: string, assignedAdminId: string) {
+  async function save(employeeId: string, path: "assign" | "gender", body: Record<string, string>) {
     setSavingId(employeeId);
     try {
-      await fetch(`/api/admin/employees/${employeeId}/assign`, {
+      await fetch(`/api/admin/employees/${employeeId}/${path}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ assignedAdminId }),
+        body: JSON.stringify(body),
       });
       router.refresh();
     } finally {
@@ -43,6 +44,7 @@ export function AdminEmployeeAssignment({
           <th>Email</th>
           <th>Role</th>
           <th>Type</th>
+          <th>Gender</th>
           <th>Joined</th>
           <th>Approver</th>
         </tr>
@@ -55,24 +57,44 @@ export function AdminEmployeeAssignment({
             <td>{employee.email}</td>
             <td>{ROLE_LABEL[employee.role]}</td>
             <td>{employee.employmentType === "intern" ? "Intern" : "Full time"}</td>
-            <td className="whitespace-nowrap">{formatDate(employee.joinDate, true)}</td>
             <td>
               <select
-                value={employee.assignedAdminId ?? ""}
-                onChange={(e) => handleChange(employee.id, e.target.value)}
+                value={employee.gender ?? ""}
+                onChange={(e) => save(employee.id, "gender", { gender: e.target.value })}
                 disabled={savingId === employee.id}
                 className="ef-input"
-                aria-label={`Approver for ${employee.name}`}
+                style={employee.gender ? undefined : { borderColor: "var(--warning)" }}
+                aria-label={`Gender for ${employee.name}`}
               >
                 <option value="" disabled>
-                  Unassigned
+                  Not set
                 </option>
-                {admins.map((admin) => (
-                  <option key={admin.id} value={admin.id}>
-                    {admin.name}
-                  </option>
-                ))}
+                <option value="female">Female</option>
+                <option value="male">Male</option>
               </select>
+            </td>
+            <td className="whitespace-nowrap">{formatDate(employee.joinDate, true)}</td>
+            <td>
+              {employee.role === "admin" ? (
+                <span className="ef-caption">Not needed</span>
+              ) : (
+                <select
+                  value={employee.assignedAdminId ?? ""}
+                  onChange={(e) => save(employee.id, "assign", { assignedAdminId: e.target.value })}
+                  disabled={savingId === employee.id}
+                  className="ef-input"
+                  aria-label={`Approver for ${employee.name}`}
+                >
+                  <option value="" disabled>
+                    Unassigned
+                  </option>
+                  {admins.map((admin) => (
+                    <option key={admin.id} value={admin.id}>
+                      {admin.name}
+                    </option>
+                  ))}
+                </select>
+              )}
             </td>
           </tr>
         ))}
