@@ -178,7 +178,7 @@ model LeaveRequestDay {
 //
 // Regular WFH: 2 a month for everyone, needs approval, rolls over to 31 Dec.
 // Menstrual WFH: 2 a month for female employees, auto-approved, and unused days
-// lapse at the end of each quarter. The two never share a balance.
+// lapse at the end of the month. The two never share a balance.
 // ---------------------------------------------------------------------------
 
 enum WfhKind {

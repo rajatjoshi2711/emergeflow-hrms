@@ -24,7 +24,7 @@ export default async function PeoplePage() {
             {genderMissing} {genderMissing === 1 ? "person has" : "people have"} no gender recorded.
           </strong>{" "}
           They were onboarded before it was collected. Set it in the Directory below. Anyone recorded as female
-          gets this quarter&apos;s menstrual WFH days straight away.
+          gets this month&apos;s menstrual WFH days straight away.
         </div>
       )}
       <div className="flex flex-col gap-6">

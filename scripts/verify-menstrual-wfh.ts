@@ -1,5 +1,5 @@
 /**
- * Exercises menstrual WFH accrual, balances, quarter lapse, and onboarding
+ * Exercises menstrual WFH accrual, balances, monthly lapse, and onboarding
  * against whatever DATABASE_URL points at. Wipes and reseeds, so it refuses to
  * run unless DATABASE_URL contains hrms_test.
  *
@@ -54,15 +54,15 @@ async function main() {
   const male = await make("M-FT", "full_time", "male", "2024-01-01");
   const unrecorded = await make("U-FT", "full_time", null, "2024-01-01");
 
-  // 15 Nov 2026 is in Q4, so October and November are owed.
+  // Only the current month is ever owed: on 15 Nov, that is November.
   const day = utc("2026-11-15");
   const regular = await runWfhAccrual(day);
   const menstrual = await runMenstrualWfhAccrual(day);
   console.log("regular WFH run  ->", JSON.stringify(regular));
   console.log("menstrual run    ->", JSON.stringify(menstrual), "\n");
 
-  assert("female full-time: Oct + Nov", await available(ftFemale.id, "2026-11-15"), 4);
-  assert("female intern: Oct + Nov", await available(internFemale.id, "2026-11-15"), 4);
+  assert("female full-time: November only", await available(ftFemale.id, "2026-11-15"), 2);
+  assert("female intern: November only", await available(internFemale.id, "2026-11-15"), 2);
   assert("male gets none", await available(male.id, "2026-11-15"), 0);
   assert("gender not recorded gets none", await available(unrecorded.id, "2026-11-15"), 0);
 
@@ -80,24 +80,25 @@ async function main() {
   await prisma.wfhLedgerEntry.create({
     data: { employeeId: ftFemale.id, kind: "menstrual", entryType: "debit", amount: 1, effectiveDate: utc("2026-11-20") },
   });
-  assert("after taking one day", await available(ftFemale.id, "2026-11-15"), 3);
+  assert("after taking one day", await available(ftFemale.id, "2026-11-15"), 1);
   await prisma.wfhLedgerEntry.create({
     data: { employeeId: ftFemale.id, kind: "menstrual", entryType: "adjustment", amount: 1, effectiveDate: utc("2026-11-20") },
   });
-  assert("after cancelling it", await available(ftFemale.id, "2026-11-15"), 4);
+  assert("after cancelling it", await available(ftFemale.id, "2026-11-15"), 2);
   assert("menstrual days never touch regular WFH", (await getWfhBalance(ftFemale.id, 2026)).available, 22);
 
-  // Quarter lapse: on 1 Jan the Q4 days are gone, before any new credit lands.
-  assert("Q4 balance lapses on 1 Jan", await available(ftFemale.id, "2027-01-01"), 0);
-  await runMenstrualWfhAccrual(utc("2027-01-01"));
-  assert("January credit arrives on 1 Jan", await available(ftFemale.id, "2027-01-01"), 2);
+  // Monthly lapse: on 1 Dec November's days are gone, before December's credit lands.
+  assert("November balance lapses on 1 Dec", await available(ftFemale.id, "2026-12-01"), 0);
+  await runMenstrualWfhAccrual(utc("2026-12-01"));
+  assert("December credit arrives on 1 Dec", await available(ftFemale.id, "2026-12-01"), 2);
+  assert("an unused November day did not carry over", (await getMenstrualWfhBalance(ftFemale.id, utc("2026-12-01"))).credited, 2);
 
-  // Recording gender later credits the current quarter straight away.
+  // Recording gender later credits the current month straight away.
   const updated = await prisma.employee.update({ where: { id: unrecorded.id }, data: { gender: "female" } });
   await creditMenstrualWfh(updated, day);
-  assert("recorded as female later: credited Oct + Nov", await available(unrecorded.id, "2026-11-15"), 4);
+  assert("recorded as female later: credited November", await available(unrecorded.id, "2026-11-15"), 2);
 
-  // Onboarding a female hire credits her immediately, prorated for the join month.
+  // Onboarding a female hire credits them immediately, prorated for the join month.
   const result = await createEmployee({
     email: "new.hire@test.local",
     name: "New Hire",
@@ -120,7 +121,8 @@ async function main() {
     role: "employee",
     employmentType: "intern",
     gender: "female",
-    joinDate: utc("2026-11-16"),
+    // Joined this month, relative to the real clock, so the credit is due now.
+    joinDate: new Date(new Date().toISOString().slice(0, 8) + "02T00:00:00.000Z"),
     assignedAdminId: admin.id,
   });
   assert("female hire created", hired.ok, true);

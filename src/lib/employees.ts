@@ -82,8 +82,8 @@ export async function createEmployee(input: CreateEmployeeInput): Promise<Create
     },
   });
 
-  // Credit this quarter's menstrual WFH now rather than at the next monthly run,
-  // since anything owed for the joining quarter would lapse before then.
+  // Credit this month's menstrual WFH now rather than at the next monthly run,
+  // since anything owed for the joining month would lapse before then.
   await creditMenstrualWfh(employee, new Date());
 
   return { ok: true, employee, password, generated };

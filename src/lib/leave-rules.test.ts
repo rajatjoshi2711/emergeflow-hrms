@@ -11,7 +11,7 @@ import {
   menstrualAccrualPeriodStarts,
   nextPeriodStart,
   periodStartFor,
-  quarterBounds,
+  monthBounds,
   roundToHalf,
   toUtcDateOnly,
 } from "./leave-rules";
@@ -170,24 +170,28 @@ describe("menstrual WFH", () => {
     expect(MONTHLY_MENSTRUAL_WFH_CREDIT).toBe(2);
   });
 
-  it("knows the bounds of the current quarter", () => {
-    const { start, end } = quarterBounds(utc("2026-11-17"));
-    expect(ymd(start)).toBe("2026-10-01");
+  it("knows the bounds of the current month, across a year boundary", () => {
+    const { start, end } = monthBounds(utc("2026-12-17"));
+    expect(ymd(start)).toBe("2026-12-01");
     expect(ymd(end)).toBe("2027-01-01");
   });
 
-  it("only credits months in the current quarter, since earlier ones have lapsed", () => {
+  it("only ever credits the current month, since earlier months have lapsed", () => {
     const periods = menstrualAccrualPeriodStarts(utc("2024-03-01"), utc("2026-11-17"));
-    expect(periods.map(ymd)).toEqual(["2026-10-01", "2026-11-01"]);
+    expect(periods.map(ymd)).toEqual(["2026-11-01"]);
   });
 
-  it("starts from the join month for someone who joined this quarter", () => {
-    const periods = menstrualAccrualPeriodStarts(utc("2026-11-10"), utc("2026-12-01"));
-    expect(periods.map(ymd)).toEqual(["2026-11-01", "2026-12-01"]);
+  it("credits the join month for someone who joined this month", () => {
+    const periods = menstrualAccrualPeriodStarts(utc("2026-11-10"), utc("2026-11-20"));
+    expect(periods.map(ymd)).toEqual(["2026-11-01"]);
   });
 
-  it("drops last quarter's months the day a new quarter opens", () => {
-    const periods = menstrualAccrualPeriodStarts(utc("2026-01-01"), utc("2026-10-01"));
-    expect(periods.map(ymd)).toEqual(["2026-10-01"]);
+  it("drops last month the day a new month opens", () => {
+    const periods = menstrualAccrualPeriodStarts(utc("2026-01-01"), utc("2026-12-01"));
+    expect(periods.map(ymd)).toEqual(["2026-12-01"]);
+  });
+
+  it("credits nothing before someone has joined", () => {
+    expect(menstrualAccrualPeriodStarts(utc("2027-02-01"), utc("2026-12-15"))).toEqual([]);
   });
 });

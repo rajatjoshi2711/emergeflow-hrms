@@ -3,7 +3,7 @@
 export const FULL_TIME_QUARTERLY_LEAVE_PER_TYPE = 2; // planned, and separately unplanned
 export const INTERN_MONTHLY_LEAVE_PER_TYPE = 1; // planned, and separately unplanned
 export const MONTHLY_WFH_CREDIT = 2; // every employee, regardless of employment type
-export const MONTHLY_MENSTRUAL_WFH_CREDIT = 2; // female employees and interns; lapses each quarter
+export const MONTHLY_MENSTRUAL_WFH_CREDIT = 2; // female employees and interns; lapses at month end
 
 const QUARTER_START_MONTHS = [0, 3, 6, 9]; // Jan, Apr, Jul, Oct
 
@@ -90,18 +90,18 @@ export function creditForPeriod(
   return roundToHalf(standardAmount * (employedDays / totalDays));
 }
 
-/** [start, end) of the calendar quarter containing `date`. */
-export function quarterBounds(date: Date): { start: Date; end: Date } {
-  const start = periodStartFor(date, "quarterly");
-  return { start, end: nextPeriodStart(start, "quarterly") };
+/** [start, end) of the calendar month containing `date`. */
+export function monthBounds(date: Date): { start: Date; end: Date } {
+  const start = periodStartFor(date, "monthly");
+  return { start, end: nextPeriodStart(start, "monthly") };
 }
 
 /**
- * Menstrual WFH is credited monthly but lapses at the end of each quarter, so
- * only months in the current quarter are still worth crediting. Anything owed
- * from an earlier quarter would have lapsed already.
+ * Menstrual WFH is credited monthly and lapses at the end of the same month, so
+ * only the current month is ever worth crediting. Anything owed for an earlier
+ * month would have lapsed already. Empty if the employee has not joined yet.
  */
 export function menstrualAccrualPeriodStarts(joinDate: Date, today: Date): Date[] {
-  const { start } = quarterBounds(today);
+  const { start } = monthBounds(today);
   return accrualPeriodStarts(joinDate, today, "monthly").filter((p) => p.getTime() >= start.getTime());
 }

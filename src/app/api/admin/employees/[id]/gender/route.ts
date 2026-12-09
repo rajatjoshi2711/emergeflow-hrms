@@ -26,7 +26,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 
   const employee = await prisma.employee.update({ where: { id }, data: { gender: parsed.data.gender } });
 
-  // Someone just recorded as female gets this quarter's menstrual WFH straight away.
+  // Someone just recorded as female gets this month's menstrual WFH straight away.
   const credited = await creditMenstrualWfh(employee, new Date());
 
   return NextResponse.json({ employee: { id: employee.id, gender: employee.gender }, menstrualCreditsWritten: credited });

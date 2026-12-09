@@ -66,7 +66,7 @@ export default async function EmployeeOverview() {
           <BalanceCard
             label="Menstrual WFH"
             balance={{ creditedTotal: menstrual.credited, used: menstrual.used, lapsed: 0, pending: 0, available: menstrual.available }}
-            cadence="2 each month, lapse at quarter end"
+            cadence="2 each month, unused days lapse at month end"
           />
         )}
       </div>

@@ -68,7 +68,7 @@ export function WfhRequestForm({ menstrual }: { menstrual: MenstrualOption | nul
             className="ef-input"
           >
             <option value="regular">Work from home</option>
-            <option value="menstrual">Menstrual WFH ({menstrual.available} left this quarter)</option>
+            <option value="menstrual">Menstrual WFH ({menstrual.available} left this month)</option>
           </select>
         </label>
       )}
@@ -85,6 +85,17 @@ export function WfhRequestForm({ menstrual }: { menstrual: MenstrualOption | nul
           className="ef-input"
         />
       </label>
+
+      {isMenstrual && (
+        <p
+          className="ef-small rounded-[var(--radius-button)] border p-3"
+          style={{ background: "var(--info-soft)", borderColor: "var(--blue-100)", color: "var(--neutral-800)" }}
+          role="note"
+        >
+          Menstrual WFH is a benefit EmergeFlow provides to support you. Please use it responsibly, and only for its
+          intended purpose.
+        </p>
+      )}
 
       {!isMenstrual && (
         <label className="ef-label">
@@ -104,7 +115,7 @@ export function WfhRequestForm({ menstrual }: { menstrual: MenstrualOption | nul
 
       <p className="ef-caption">
         {isMenstrual
-          ? "Booked straight away, with no reason and no approval. Any day this quarter, including past days. Your approver and the attendance view only see that you are working from home."
+          ? "Booked straight away, with no reason and no approval. Any day this month, including past days. Unused days lapse at month end. Your approver and the attendance view only see that you are working from home."
           : "One day per request, today or later. Unused days carry over until 31 December."}
       </p>
 

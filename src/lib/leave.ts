@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { quarterBounds } from "@/lib/leave-rules";
+import { monthBounds } from "@/lib/leave-rules";
 import type { DayPart, LeaveCode } from "@/generated/prisma/enums";
 
 export const LEAVE_TYPE_ID: Record<LeaveCode, number> = {
@@ -163,17 +163,17 @@ export type MenstrualWfhBalance = {
   credited: number;
   used: number;
   available: number;
-  /** First day of the next quarter, when anything unused lapses. */
+  /** First day of next month, when anything unused lapses. */
   lapsesOn: Date;
 };
 
 /**
- * Menstrual WFH for the quarter containing `today`. Computed straight from the
- * ledger rather than a cached balance row: only this quarter's entries count,
- * which is what makes unused days lapse at quarter end without a lapse job.
+ * Menstrual WFH for the month containing `today`. Computed straight from the
+ * ledger rather than a cached balance row: only this month's entries count,
+ * which is what makes unused days lapse at month end without a lapse job.
  */
 export async function getMenstrualWfhBalance(employeeId: string, today: Date): Promise<MenstrualWfhBalance> {
-  const { start, end } = quarterBounds(today);
+  const { start, end } = monthBounds(today);
   const entries = await prisma.wfhLedgerEntry.groupBy({
     by: ["entryType"],
     where: { employeeId, kind: "menstrual", effectiveDate: { gte: start, lt: end } },

@@ -1,7 +1,7 @@
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getMenstrualWfhBalance, getWfhBalance } from "@/lib/leave";
-import { quarterBounds } from "@/lib/leave-rules";
+import { monthBounds } from "@/lib/leave-rules";
 import { formatDate } from "@/lib/format";
 import { PageHeader, Panel } from "@/components/shell/PageHeader";
 import { BalanceCard } from "@/components/BalanceCard";
@@ -25,9 +25,9 @@ export default async function WfhPage() {
 
   const isFemale = employee.gender === "female";
   const menstrual = isFemale ? await getMenstrualWfhBalance(session.employeeId, now) : null;
-  const quarter = quarterBounds(now);
+  const month = monthBounds(now);
   // The last day the menstrual balance covers, for the date picker and the copy.
-  const quarterLastDay = new Date(quarter.end.getTime() - 24 * 60 * 60 * 1000);
+  const monthLastDay = new Date(month.end.getTime() - 24 * 60 * 60 * 1000);
 
   return (
     <>
@@ -39,7 +39,7 @@ export default async function WfhPage() {
           <BalanceCard
             label="Menstrual WFH"
             balance={{ creditedTotal: menstrual.credited, used: menstrual.used, lapsed: 0, pending: 0, available: menstrual.available }}
-            cadence={`2 credited each month, no approval needed. Unused days lapse after ${formatDate(quarterLastDay)}.`}
+            cadence={`2 credited each month, no approval needed. Unused days lapse after ${formatDate(monthLastDay)}.`}
           />
         )}
       </div>
@@ -51,8 +51,8 @@ export default async function WfhPage() {
               menstrual
                 ? {
                     available: menstrual.available,
-                    minDate: quarter.start.toISOString().slice(0, 10),
-                    maxDate: quarterLastDay.toISOString().slice(0, 10),
+                    minDate: month.start.toISOString().slice(0, 10),
+                    maxDate: monthLastDay.toISOString().slice(0, 10),
                   }
                 : null
             }

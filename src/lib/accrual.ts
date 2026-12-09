@@ -137,7 +137,7 @@ export async function runWfhAccrual(today: Date): Promise<AccrualSummary> {
 }
 
 /**
- * Credits the menstrual WFH one female employee is owed this quarter and has
+ * Credits the menstrual WFH one female employee is owed this month and has
  * not had yet. Safe to call any time: on the monthly cron, at onboarding, and
  * when an admin records someone's gender after the fact.
  */

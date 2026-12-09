@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { getMenstrualWfhBalance, getWfhBalance } from "@/lib/leave";
-import { quarterBounds } from "@/lib/leave-rules";
+import { monthBounds } from "@/lib/leave-rules";
 
 const WFH_REASON_MAX_LENGTH = 500;
 // Stored instead of asking: nobody should have to explain a menstrual day.
@@ -67,15 +67,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Menstrual WFH is not available on your account" }, { status: 403 });
     }
 
-    // Days lapse at quarter end, so a day can only be taken in the quarter it belongs to.
-    const { start, end } = quarterBounds(today);
+    // Days lapse at month end, so a day can only be taken in the month it belongs to.
+    const { start, end } = monthBounds(today);
     if (wfhDate.getTime() < start.getTime() || wfhDate.getTime() >= end.getTime()) {
-      return NextResponse.json({ error: "Pick a day in the current quarter" }, { status: 400 });
+      return NextResponse.json({ error: "Pick a day in the current month" }, { status: 400 });
     }
 
     const balance = await getMenstrualWfhBalance(session.employeeId, today);
     if (balance.available < 1) {
-      return NextResponse.json({ error: "No menstrual WFH days left this quarter" }, { status: 400 });
+      return NextResponse.json({ error: "No menstrual WFH days left this month" }, { status: 400 });
     }
 
     // Auto-approved: recorded and debited in one step, with no approver.
