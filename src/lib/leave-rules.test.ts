@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  workingLeaveDates,
   FULL_TIME_QUARTERLY_LEAVE_PER_TYPE,
   INTERN_MONTHLY_LEAVE_PER_TYPE,
   MONTHLY_MENSTRUAL_WFH_CREDIT,
@@ -193,5 +194,27 @@ describe("menstrual WFH", () => {
 
   it("credits nothing before someone has joined", () => {
     expect(menstrualAccrualPeriodStarts(utc("2027-02-01"), utc("2026-12-15"))).toEqual([]);
+  });
+});
+
+describe("workingLeaveDates", () => {
+  const d = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+  // Thursday 10 Dec 2026 to Monday 14 Dec 2026.
+  const range = ["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14"].map(d);
+
+  it("drops the weekend from a Thursday to Monday range", () => {
+    expect(workingLeaveDates(range, []).map((x) => x.toISOString().slice(0, 10))).toEqual([
+      "2026-12-10",
+      "2026-12-11",
+      "2026-12-14",
+    ]);
+  });
+
+  it("also drops fixed holidays", () => {
+    expect(workingLeaveDates(range, [d("2026-12-11")])).toHaveLength(2);
+  });
+
+  it("returns nothing for a weekend-only range", () => {
+    expect(workingLeaveDates([d("2026-12-12"), d("2026-12-13")], [])).toEqual([]);
   });
 });

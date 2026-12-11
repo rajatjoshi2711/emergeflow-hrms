@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { LEAVE_LABEL } from "@/lib/format";
+import { workingLeaveDates } from "@/lib/leave-rules";
 import { LEAVE_TYPE_ID, dayAmount, enumerateDates, getLeaveBalance } from "@/lib/leave";
 
 const createRequestSchema = z.object({
@@ -54,11 +55,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid date range" }, { status: 400 });
   }
 
-  const dates = enumerateDates(startDate, endDate);
   const year = startDate.getUTCFullYear();
   if (endDate.getUTCFullYear() !== year) {
     return NextResponse.json(
       { error: "Requests can't span across two calendar years" },
+      { status: 400 }
+    );
+  }
+
+  // Only working days count: weekends and fixed holidays inside the range are skipped.
+  const fixedHolidays = await prisma.holiday.findMany({
+    where: { applicableYear: year, holidayType: "fixed" },
+    select: { holidayDate: true },
+  });
+  const dates = workingLeaveDates(
+    enumerateDates(startDate, endDate),
+    fixedHolidays.map((h) => h.holidayDate)
+  );
+  if (dates.length === 0) {
+    return NextResponse.json(
+      { error: "Those dates are all weekends or holidays, so there is no leave to apply for" },
       { status: 400 }
     );
   }

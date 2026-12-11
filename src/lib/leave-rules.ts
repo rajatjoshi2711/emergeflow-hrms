@@ -105,3 +105,16 @@ export function menstrualAccrualPeriodStarts(joinDate: Date, today: Date): Date[
   const { start } = monthBounds(today);
   return accrualPeriodStarts(joinDate, today, "monthly").filter((p) => p.getTime() >= start.getTime());
 }
+
+/**
+ * The days in a leave range that actually count as leave: weekends (Saturday and
+ * Sunday) and fixed holidays are dropped. Dates are UTC date-only values.
+ */
+export function workingLeaveDates(dates: Date[], fixedHolidays: Date[]): Date[] {
+  const holidayKeys = new Set(fixedHolidays.map((d) => d.toISOString().slice(0, 10)));
+  return dates.filter((date) => {
+    const weekday = date.getUTCDay();
+    if (weekday === 0 || weekday === 6) return false;
+    return !holidayKeys.has(date.toISOString().slice(0, 10));
+  });
+}

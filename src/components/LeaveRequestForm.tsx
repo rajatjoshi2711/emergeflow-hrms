@@ -107,6 +107,7 @@ export function LeaveRequestForm() {
           />
         </label>
       </div>
+      <p className="ef-caption -mt-2">Weekends and fixed holidays in the range are not counted as leave.</p>
 
       {isSingleDay && (
         <label className="ef-label">
