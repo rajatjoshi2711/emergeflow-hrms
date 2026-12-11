@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { EmployeeModel } from "@/generated/prisma/models/Employee";
 import { formatDate } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/roles";
+import { AdminEmployeeEditDrawer } from "@/components/AdminEmployeeEditDrawer";
 
 export function AdminEmployeeAssignment({
   employees,
@@ -34,6 +35,7 @@ export function AdminEmployeeAssignment({
   }
 
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<EmployeeModel | null>(null);
 
   async function remove(employee: EmployeeModel) {
     const ok = window.confirm(
@@ -67,6 +69,15 @@ export function AdminEmployeeAssignment({
       <p className="ef-small m-4 rounded-[var(--radius-card)] border p-3" style={{ background: "var(--danger-soft)", borderColor: "var(--danger)" }} role="alert">
         {error}
       </p>
+    )}
+    {editing && (
+      <AdminEmployeeEditDrawer
+        key={editing.id}
+        employee={editing}
+        admins={admins}
+        currentUserId={currentUserId}
+        onClose={() => setEditing(null)}
+      />
     )}
     <table className="ef-table">
       <thead>
@@ -131,7 +142,14 @@ export function AdminEmployeeAssignment({
                 </select>
               )}
             </td>
-            <td className="text-right">
+            <td className="whitespace-nowrap text-right">
+              <button
+                onClick={() => setEditing(employee)}
+                className="ef-btn ef-btn-text ef-btn-sm"
+                aria-label={`Edit ${employee.name}`}
+              >
+                Edit
+              </button>
               {employee.id !== currentUserId && (
                 <button
                   onClick={() => remove(employee)}

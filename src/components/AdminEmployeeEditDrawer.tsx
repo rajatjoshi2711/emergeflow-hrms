@@ -1,0 +1,184 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { X } from "lucide-react";
+import type { EmployeeModel } from "@/generated/prisma/models/Employee";
+
+type Role = "admin" | "hr" | "employee";
+type EmploymentType = "full_time" | "intern";
+
+/** Side panel for editing a person's employee ID, role, type and approving admin. */
+export function AdminEmployeeEditDrawer({
+  employee,
+  admins,
+  currentUserId,
+  onClose,
+}: {
+  employee: EmployeeModel;
+  admins: EmployeeModel[];
+  currentUserId: string;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const [employeeCode, setEmployeeCode] = useState(employee.employeeCode);
+  const [role, setRole] = useState<Role>(employee.role as Role);
+  const [employmentType, setEmploymentType] = useState<EmploymentType>(employee.employmentType as EmploymentType);
+  const [assignedAdminId, setAssignedAdminId] = useState(employee.assignedAdminId ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const isSelf = employee.id === currentUserId;
+  const approvers = admins.filter((a) => a.id !== employee.id);
+  const needsApprover = role !== "admin";
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    if (needsApprover && !assignedAdminId) {
+      setError("Choose an approving admin.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/admin/employees/${employee.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          employeeCode,
+          role,
+          employmentType,
+          assignedAdminId: needsApprover ? assignedAdminId : null,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.error ?? "Could not save the changes.");
+        return;
+      }
+      router.refresh();
+      onClose();
+    } catch {
+      setError("Could not reach the server. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="edit-employee-title">
+      <div className="absolute inset-0" style={{ background: "rgba(15, 23, 42, 0.35)" }} onClick={onClose} />
+      <form
+        onSubmit={handleSubmit}
+        className="relative flex h-full w-full max-w-md flex-col bg-white"
+        style={{ boxShadow: "var(--shadow-lg)" }}
+      >
+        <div className="flex items-start justify-between gap-4 border-b p-5" style={{ borderColor: "var(--border)" }}>
+          <div>
+            <h2 id="edit-employee-title" className="ef-panel-title">
+              Edit {employee.name}
+            </h2>
+            <p className="ef-caption">{employee.email}</p>
+          </div>
+          <button type="button" onClick={onClose} className="ef-btn ef-btn-text ef-btn-sm" aria-label="Close">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
+          <label className="ef-label">
+            Employee ID
+            <input
+              className="ef-input"
+              value={employeeCode}
+              onChange={(e) => setEmployeeCode(e.target.value)}
+              required
+            />
+          </label>
+
+          <label className="ef-label">
+            Role
+            <select
+              className="ef-input"
+              value={role}
+              onChange={(e) => setRole(e.target.value as Role)}
+              disabled={isSelf}
+            >
+              <option value="employee">Employee</option>
+              <option value="hr">HR</option>
+              <option value="admin">Admin</option>
+            </select>
+            {isSelf && <span className="ef-caption">You can&apos;t change your own role.</span>}
+          </label>
+
+          <label className="ef-label">
+            Type
+            <select
+              className="ef-input"
+              value={employmentType}
+              onChange={(e) => setEmploymentType(e.target.value as EmploymentType)}
+            >
+              <option value="full_time">Full time</option>
+              <option value="intern">Intern</option>
+            </select>
+            {employmentType !== employee.employmentType && (
+              <span className="ef-caption">
+                Leave already credited stays as it is. Future monthly credits follow the new type.
+              </span>
+            )}
+          </label>
+
+          {needsApprover ? (
+            <label className="ef-label">
+              Approving admin
+              <select
+                className="ef-input"
+                value={assignedAdminId}
+                onChange={(e) => setAssignedAdminId(e.target.value)}
+                required
+              >
+                <option value="" disabled>
+                  Choose an admin
+                </option>
+                {approvers.map((admin) => (
+                  <option key={admin.id} value={admin.id}>
+                    {admin.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p className="ef-caption">Admins don&apos;t need an approving admin.</p>
+          )}
+
+          {error && (
+            <p
+              className="ef-small rounded-[var(--radius-card)] border p-3"
+              style={{ background: "var(--danger-soft)", borderColor: "var(--danger)" }}
+              role="alert"
+            >
+              {error}
+            </p>
+          )}
+        </div>
+
+        <div className="flex justify-end gap-2 border-t p-5" style={{ borderColor: "var(--border)" }}>
+          <button type="button" onClick={onClose} className="ef-btn ef-btn-secondary">
+            Cancel
+          </button>
+          <button type="submit" disabled={saving} className="ef-btn ef-btn-primary">
+            {saving ? "Saving..." : "Save changes"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

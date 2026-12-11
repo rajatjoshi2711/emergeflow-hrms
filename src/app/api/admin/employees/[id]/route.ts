@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
@@ -62,4 +63,89 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
   ]);
 
   return NextResponse.json({ ok: true });
+}
+
+const editSchema = z.object({
+  employeeCode: z.string().trim().min(1),
+  role: z.enum(["admin", "hr", "employee"]),
+  employmentType: z.enum(["full_time", "intern"]),
+  assignedAdminId: z.string().nullable().optional(),
+});
+
+/** Edits a person's employee ID, role, employment type and approving admin. */
+export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
+  const session = await getSession();
+  if (!session || session.role !== "admin") {
+    return NextResponse.json({ error: "Not authorized" }, { status: 403 });
+  }
+
+  const { id } = await context.params;
+  const parsed = editSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Check the form and try again" }, { status: 400 });
+  }
+  const { employeeCode, role, employmentType } = parsed.data;
+
+  const employee = await prisma.employee.findUnique({ where: { id } });
+  if (!employee || employee.status !== "active") {
+    return NextResponse.json({ error: "Employee not found" }, { status: 404 });
+  }
+
+  if (id === session.employeeId && role !== employee.role) {
+    return NextResponse.json({ error: "You can't change your own role" }, { status: 400 });
+  }
+
+  if (employeeCode !== employee.employeeCode) {
+    const taken = await prisma.employee.findUnique({ where: { employeeCode } });
+    if (taken) {
+      return NextResponse.json({ error: `Employee ID ${employeeCode} is already in use` }, { status: 409 });
+    }
+  }
+
+  // An admin who stops being one must not leave anyone without an approver.
+  if (employee.role === "admin" && role !== "admin") {
+    const reports = await prisma.employee.count({ where: { assignedAdminId: id, status: "active" } });
+    if (reports > 0) {
+      return NextResponse.json(
+        { error: `${employee.name} is the approver for ${reports} ${reports === 1 ? "person" : "people"}. Reassign them first.` },
+        { status: 409 },
+      );
+    }
+    const pending =
+      (await prisma.leaveRequest.count({ where: { approverId: id, status: "pending" } })) +
+      (await prisma.wfhRequest.count({ where: { approverId: id, status: "pending" } }));
+    if (pending > 0) {
+      return NextResponse.json(
+        { error: `${employee.name} has ${pending} pending ${pending === 1 ? "request" : "requests"} to decide. Clear them first.` },
+        { status: 409 },
+      );
+    }
+  }
+
+  let assignedAdminId: string | null = null;
+  if (role !== "admin") {
+    if (!parsed.data.assignedAdminId) {
+      return NextResponse.json({ error: "Choose an approving admin" }, { status: 400 });
+    }
+    const approver = await prisma.employee.findUnique({ where: { id: parsed.data.assignedAdminId } });
+    if (!approver || approver.role !== "admin" || approver.status !== "active" || approver.id === id) {
+      return NextResponse.json({ error: "The approver must be another active admin" }, { status: 400 });
+    }
+    assignedAdminId = approver.id;
+  }
+
+  const updated = await prisma.employee.update({
+    where: { id },
+    data: { employeeCode, role, employmentType, assignedAdminId },
+  });
+
+  return NextResponse.json({
+    employee: {
+      id: updated.id,
+      employeeCode: updated.employeeCode,
+      role: updated.role,
+      employmentType: updated.employmentType,
+      assignedAdminId: updated.assignedAdminId,
+    },
+  });
 }

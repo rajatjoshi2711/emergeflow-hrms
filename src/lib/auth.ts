@@ -63,9 +63,11 @@ export async function getSession(): Promise<SessionPayload | null> {
   // A deleted (exited) account loses access immediately, even with a cookie still valid.
   const employee = await prisma.employee.findUnique({
     where: { id: session.employeeId },
-    select: { status: true },
+    select: { status: true, role: true, employeeCode: true, name: true },
   });
-  return employee?.status === "active" ? session : null;
+  if (employee?.status !== "active") return null;
+  // Role and ID can be edited by an admin, so the database wins over the cookie.
+  return { ...session, role: employee.role, employeeCode: employee.employeeCode, name: employee.name };
 }
 
 export const SESSION_COOKIE_NAME = SESSION_COOKIE;
