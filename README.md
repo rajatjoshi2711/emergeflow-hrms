@@ -187,8 +187,9 @@ employee record with an extra read-only roster view. Approval writes a ledger
 debit and increments `used`; rejection only changes status, since a pending
 request never moved anything out of the balance.
 
-**Retroactive requests.** Unplanned leave can be filed for past dates (you were
-sick yesterday). Planned leave and WFH cannot.
+**Retroactive requests.** Sick leave can be filed for past dates (you were sick
+yesterday). Casual leave and WFH cannot. In code and in the database these are
+still the codes `unplanned` (shown as Sick) and `planned` (shown as Casual).
 
 Balance tables are a cache. The ledger tables are the source of truth and can
 rebuild them.
