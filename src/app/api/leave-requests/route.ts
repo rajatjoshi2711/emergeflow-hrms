@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { LEAVE_LABEL } from "@/lib/format";
-import { clashingLeaveDays, workingLeaveDates } from "@/lib/leave-rules";
+import { MAX_PAST_LEAVE_DAYS, clashingLeaveDays, earliestLeaveDate, workingLeaveDates } from "@/lib/leave-rules";
 import { formatDate } from "@/lib/format";
 import { LEAVE_TYPE_ID, dayAmount, enumerateDates, getLeaveBalance } from "@/lib/leave";
 
@@ -106,6 +106,15 @@ export async function POST(request: Request) {
   }
 
   const today = startOfToday();
+  const earliest = earliestLeaveDate(today);
+  if (startDate.getTime() < earliest.getTime()) {
+    return NextResponse.json(
+      {
+        error: `Leave can only be applied up to ${MAX_PAST_LEAVE_DAYS} days in the past. The earliest date you can pick is ${formatDate(earliest)}.`,
+      },
+      { status: 400 }
+    );
+  }
   const isRetroactive = dates.some((date) => date.getTime() < today.getTime());
 
   if (leaveCode === "planned" && isRetroactive) {

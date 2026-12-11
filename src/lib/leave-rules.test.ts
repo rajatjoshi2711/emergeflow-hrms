@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  earliestLeaveDate,
   clashingLeaveDays,
   workingLeaveDates,
   FULL_TIME_QUARTERLY_LEAVE_PER_TYPE,
@@ -242,5 +243,11 @@ describe("clashingLeaveDays", () => {
 
   it("ignores other dates", () => {
     expect(clashingLeaveDays([day], "full", [{ leaveDate: d("2026-12-15"), dayPart: "full" }])).toHaveLength(0);
+  });
+});
+
+describe("earliestLeaveDate", () => {
+  it("is 15 days before today, across a month boundary", () => {
+    expect(earliestLeaveDate(new Date("2026-12-11T00:00:00.000Z")).toISOString().slice(0, 10)).toBe("2026-11-26");
   });
 });

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatDate } from "@/lib/format";
+import { MAX_PAST_LEAVE_DAYS, earliestLeaveDate } from "@/lib/leave-rules";
 
 const DAY_PART_LABEL: Record<string, string> = {
   full: "Full day",
@@ -41,6 +42,16 @@ export function LeaveRequestForm({ fixedHolidays }: { fixedHolidays: FixedHolida
   const [submitting, setSubmitting] = useState(false);
 
   const isSingleDay = startDate !== "" && startDate === endDate;
+
+  // Same as the server: today is a UTC calendar day. Casual leave can't be in the
+  // past at all; sick leave and leave without pay go back at most 15 days.
+  const now = new Date();
+  const todayIso = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+    .toISOString()
+    .slice(0, 10);
+  const earliestIso = earliestLeaveDate(new Date(`${todayIso}T00:00:00.000Z`)).toISOString().slice(0, 10);
+  const minDate = leaveCode === "planned" ? todayIso : earliestIso;
+  const tooEarly = startDate !== "" && startDate < minDate;
 
   // Same rule as the server: weekends and fixed holidays are not counted.
   const holidayByDate = new Map(fixedHolidays.map((h) => [h.date, h.name]));
@@ -122,6 +133,7 @@ export function LeaveRequestForm({ fixedHolidays }: { fixedHolidays: FixedHolida
             type="date"
             required
             value={startDate}
+            min={minDate}
             onChange={(e) => {
               setStartDate(e.target.value);
               if (!endDate || e.target.value > endDate) setEndDate(e.target.value);
@@ -135,12 +147,23 @@ export function LeaveRequestForm({ fixedHolidays }: { fixedHolidays: FixedHolida
             type="date"
             required
             value={endDate}
-            min={startDate || undefined}
+            min={startDate && startDate > minDate ? startDate : minDate}
             onChange={(e) => setEndDate(e.target.value)}
             className="ef-input"
           />
         </label>
       </div>
+      {tooEarly && (
+        <div
+          className="ef-small rounded-[var(--radius-card)] border p-3"
+          style={{ background: "var(--danger-soft)", borderColor: "var(--danger)" }}
+          role="alert"
+        >
+          {leaveCode === "planned"
+            ? "Casual leave can't be applied for past dates."
+            : `Leave can only be applied up to ${MAX_PAST_LEAVE_DAYS} days in the past. The earliest date you can pick is ${formatDate(`${earliestIso}T00:00:00.000Z`)}.`}
+        </div>
+      )}
       {skipped.length > 0 ? (
         <div
           className="ef-small rounded-[var(--radius-card)] border p-3"
@@ -198,9 +221,9 @@ export function LeaveRequestForm({ fixedHolidays }: { fixedHolidays: FixedHolida
 
       <p className="ef-caption">
         {leaveCode === "unplanned"
-          ? "Sick leave can be filed for past dates, for example a sick day yesterday."
+          ? `Sick leave can be filed for past dates, up to ${MAX_PAST_LEAVE_DAYS} days back.`
           : leaveCode === "unpaid"
-            ? "Unpaid, with no limit and no balance to draw from. Still needs your approver's sign-off, and can be filed for past dates."
+            ? `Unpaid, with no limit and no balance to draw from. Still needs your approver's sign-off, and can be filed up to ${MAX_PAST_LEAVE_DAYS} days in the past.`
             : "Casual leave must be for today or later."}
       </p>
 
@@ -215,7 +238,7 @@ export function LeaveRequestForm({ fixedHolidays }: { fixedHolidays: FixedHolida
         </p>
       )}
 
-      <button type="submit" disabled={submitting || allSkipped} className="ef-btn ef-btn-primary">
+      <button type="submit" disabled={submitting || allSkipped || tooEarly} className="ef-btn ef-btn-primary">
         {submitting ? "Submitting..." : "Submit request"}
       </button>
     </form>

@@ -136,3 +136,13 @@ export function clashingLeaveDays(newDates: Date[], newDayPart: string, booked: 
     );
   });
 }
+
+/** Leave can be applied for at most this many days in the past (sick and leave without pay). */
+export const MAX_PAST_LEAVE_DAYS = 15;
+
+/** The earliest date leave can be applied for, given today as a UTC calendar day. */
+export function earliestLeaveDate(today: Date): Date {
+  const earliest = new Date(today);
+  earliest.setUTCDate(earliest.getUTCDate() - MAX_PAST_LEAVE_DAYS);
+  return earliest;
+}
