@@ -26,6 +26,12 @@ export function LeaveRequestForm() {
     event.preventDefault();
     setError(null);
     setSubmitted(false);
+
+    if (!reason.trim()) {
+      setError("Give a reason for the leave.");
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -37,7 +43,7 @@ export function LeaveRequestForm() {
           startDate,
           endDate,
           dayPart: isSingleDay ? dayPart : "full",
-          reason: reason || undefined,
+          reason: reason.trim(),
         }),
       });
       const data = await response.json();
@@ -130,8 +136,8 @@ export function LeaveRequestForm() {
       )}
 
       <label className="ef-label">
-        Reason <span className="ef-caption">Optional</span>
-        <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className="ef-input" />
+        Reason
+        <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className="ef-input" required />
       </label>
 
       <p className="ef-caption">

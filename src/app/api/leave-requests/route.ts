@@ -10,7 +10,7 @@ const createRequestSchema = z.object({
   startDate: z.string(),
   endDate: z.string(),
   dayPart: z.enum(["full", "first_half", "second_half"]).default("full"),
-  reason: z.string().optional(),
+  reason: z.string().trim().min(1),
 });
 
 function startOfToday(): Date {
@@ -42,7 +42,8 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const parsed = createRequestSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    const missingReason = parsed.error.issues.some((issue) => issue.path[0] === "reason");
+    return NextResponse.json({ error: missingReason ? "Give a reason for the leave" : "Invalid request" }, { status: 400 });
   }
 
   const { leaveCode, dayPart, reason } = parsed.data;
