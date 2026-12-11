@@ -119,6 +119,16 @@ export function LeaveRequestForm() {
         </label>
       )}
 
+      {leaveCode === "unpaid" && (
+        <p
+          className="ef-small rounded-[var(--radius-button)] border p-3"
+          style={{ background: "var(--warning-soft)", borderColor: "var(--warning)", color: "var(--neutral-800)" }}
+          role="note"
+        >
+          Salary will be deducted for each day of leave without pay, including half days.
+        </p>
+      )}
+
       <label className="ef-label">
         Reason <span className="ef-caption">Optional</span>
         <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className="ef-input" />
