@@ -3,9 +3,10 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 /**
- * Deletes a user. This is a soft delete: the account is marked exited, so they can no
- * longer sign in and disappear from every list, while their leave and WFH history is
- * kept for records. Their own pending requests are cancelled.
+ * Permanently deletes a user and everything that belongs to them: the account (email
+ * included), leave and WFH requests, ledgers, balances and floating holiday picks.
+ * Records of other people that merely point at them (an approver on a past request, the
+ * author of a ledger adjustment) are kept, with that link cleared.
  */
 export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -19,7 +20,7 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
   }
 
   const employee = await prisma.employee.findUnique({ where: { id } });
-  if (!employee || employee.status !== "active") {
+  if (!employee) {
     return NextResponse.json({ error: "Employee not found" }, { status: 404 });
   }
 
@@ -43,9 +44,21 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
   }
 
   await prisma.$transaction([
-    prisma.leaveRequest.updateMany({ where: { employeeId: id, status: "pending" }, data: { status: "cancelled" } }),
-    prisma.wfhRequest.updateMany({ where: { employeeId: id, status: "pending" }, data: { status: "cancelled" } }),
-    prisma.employee.update({ where: { id }, data: { status: "exited" } }),
+    // Links from other people's records.
+    prisma.employee.updateMany({ where: { assignedAdminId: id }, data: { assignedAdminId: null } }),
+    prisma.leaveRequest.updateMany({ where: { approverId: id, employeeId: { not: id } }, data: { approverId: null } }),
+    prisma.wfhRequest.updateMany({ where: { approverId: id, employeeId: { not: id } }, data: { approverId: null } }),
+    prisma.leaveLedgerEntry.updateMany({ where: { createdById: id, employeeId: { not: id } }, data: { createdById: null } }),
+    // Their own records, children before parents.
+    prisma.leaveRequestDay.deleteMany({ where: { leaveRequest: { employeeId: id } } }),
+    prisma.leaveRequest.deleteMany({ where: { employeeId: id } }),
+    prisma.wfhRequest.deleteMany({ where: { employeeId: id } }),
+    prisma.leaveLedgerEntry.deleteMany({ where: { employeeId: id } }),
+    prisma.wfhLedgerEntry.deleteMany({ where: { employeeId: id } }),
+    prisma.leaveBalance.deleteMany({ where: { employeeId: id } }),
+    prisma.wfhBalance.deleteMany({ where: { employeeId: id } }),
+    prisma.floatingHolidaySelection.deleteMany({ where: { employeeId: id } }),
+    prisma.employee.delete({ where: { id } }),
   ]);
 
   return NextResponse.json({ ok: true });

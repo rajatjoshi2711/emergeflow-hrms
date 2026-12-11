@@ -37,7 +37,7 @@ export function AdminEmployeeAssignment({
 
   async function remove(employee: EmployeeModel) {
     const ok = window.confirm(
-      `Delete ${employee.name} (${employee.employeeCode})?\n\nThey will no longer be able to sign in and will be removed from all lists. Their pending requests are cancelled. Past leave and WFH records are kept.`,
+      `Delete ${employee.name} (${employee.employeeCode})?\n\nThis permanently deletes their account, email, and all leave and WFH records. It cannot be undone.`,
     );
     if (!ok) return;
     setError(null);
