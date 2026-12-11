@@ -2,7 +2,7 @@ import type { LeaveRequestModel } from "@/generated/prisma/models/LeaveRequest";
 import type { LeaveRequestDayModel } from "@/generated/prisma/models/LeaveRequestDay";
 import type { LeaveTypeModel } from "@/generated/prisma/models/LeaveType";
 import type { EmployeeModel } from "@/generated/prisma/models/Employee";
-import { formatDate, formatDateRange } from "@/lib/format";
+import { LEAVE_LABEL, formatDate, formatDateRange } from "@/lib/format";
 
 type DecidedRequest = LeaveRequestModel & {
   employee: EmployeeModel;
@@ -35,7 +35,7 @@ export function AdminRecentDecisions({ decisions }: { decisions: DecidedRequest[
         {decisions.map((request) => (
           <tr key={request.id}>
             <td className="font-medium">{request.employee.name}</td>
-            <td className="capitalize">{request.leaveType.code}</td>
+            <td>{LEAVE_LABEL[request.leaveType.code]}</td>
             <td className="whitespace-nowrap">{formatDateRange(request.days)}</td>
             <td>
               <span className={`ef-badge capitalize ${STATUS_BADGE[request.status]}`}>{request.status}</span>

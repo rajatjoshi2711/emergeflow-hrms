@@ -35,6 +35,7 @@ export default async function ApprovalsPage() {
   const pendingWithBalance = await Promise.all(
     pending.map(async (request) => {
       const year = request.days[0].leaveDate.getUTCFullYear();
+      if (request.leaveType.code === "unpaid") return { ...request, availableBalance: null };
       const balance = await getLeaveBalance(request.employeeId, request.leaveTypeId, year);
       return { ...request, availableBalance: balance.available };
     })

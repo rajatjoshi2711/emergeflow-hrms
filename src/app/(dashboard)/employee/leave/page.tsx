@@ -10,9 +10,10 @@ export default async function LeavePage() {
   if (!session) return null;
 
   const year = new Date().getFullYear();
-  const [planned, unplanned, requests] = await Promise.all([
+  const [planned, unplanned, unpaid, requests] = await Promise.all([
     getLeaveBalance(session.employeeId, LEAVE_TYPE_ID.planned, year),
     getLeaveBalance(session.employeeId, LEAVE_TYPE_ID.unplanned, year),
+    getLeaveBalance(session.employeeId, LEAVE_TYPE_ID.unpaid, year),
     prisma.leaveRequest.findMany({
       where: { employeeId: session.employeeId },
       include: { days: true, leaveType: true },
@@ -24,7 +25,7 @@ export default async function LeavePage() {
     <>
       <PageHeader
         title="Leave"
-        description={`${planned.available} planned and ${unplanned.available} unplanned days available in ${year}.`}
+        description={`${planned.available} planned and ${unplanned.available} unplanned days available in ${year}. Leave without pay has no limit${unpaid.used > 0 ? `; ${unpaid.used} day${unpaid.used === 1 ? "" : "s"} taken this year` : ""}.`}
       />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[360px_1fr]">
         <Panel title="New request">

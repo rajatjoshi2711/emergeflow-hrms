@@ -1,3 +1,10 @@
+/** Display names for leave types; the stored codes are planned / unplanned / unpaid. */
+export const LEAVE_LABEL: Record<string, string> = {
+  planned: "Planned",
+  unplanned: "Unplanned",
+  unpaid: "Leave without pay",
+};
+
 type DayLike = { leaveDate: Date; dayPart: string };
 
 /** Dates are stored as UTC calendar days, so always format in UTC. */

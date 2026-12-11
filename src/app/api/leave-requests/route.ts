@@ -5,7 +5,7 @@ import { getSession } from "@/lib/auth";
 import { LEAVE_TYPE_ID, dayAmount, enumerateDates, getLeaveBalance } from "@/lib/leave";
 
 const createRequestSchema = z.object({
-  leaveCode: z.enum(["planned", "unplanned"]),
+  leaveCode: z.enum(["planned", "unplanned", "unpaid"]),
   startDate: z.string(),
   endDate: z.string(),
   dayPart: z.enum(["full", "first_half", "second_half"]).default("full"),
@@ -81,8 +81,10 @@ export async function POST(request: Request) {
   const leaveTypeId = LEAVE_TYPE_ID[leaveCode];
   const requestedAmount = dates.reduce((sum) => sum + dayAmount(dayPart), 0);
 
-  const balance = await getLeaveBalance(session.employeeId, leaveTypeId, year);
-  if (requestedAmount > balance.available) {
+  // Leave without pay has no balance and no limit, so there is nothing to check.
+  const balance =
+    leaveCode === "unpaid" ? null : await getLeaveBalance(session.employeeId, leaveTypeId, year);
+  if (balance && requestedAmount > balance.available) {
     return NextResponse.json(
       { error: `Only ${balance.available} ${leaveCode} day(s) available this year` },
       { status: 400 }

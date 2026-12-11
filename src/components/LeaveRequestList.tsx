@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { LeaveRequestModel } from "@/generated/prisma/models/LeaveRequest";
 import type { LeaveRequestDayModel } from "@/generated/prisma/models/LeaveRequestDay";
 import type { LeaveTypeModel } from "@/generated/prisma/models/LeaveType";
-import { dayCount, formatDate, formatDateRange } from "@/lib/format";
+import { LEAVE_LABEL, dayCount, formatDate, formatDateRange } from "@/lib/format";
 
 type LeaveRequestWithDetails = LeaveRequestModel & {
   days: LeaveRequestDayModel[];
@@ -60,7 +60,7 @@ export function LeaveRequestList({
         {requests.map((request) => (
           <tr key={request.id}>
             <td>
-              <span className="capitalize">{request.leaveType.code}</span>
+              <span>{LEAVE_LABEL[request.leaveType.code]}</span>
               {request.isRetroactive && <span className="ef-badge ef-badge-info ml-2">Retroactive</span>}
             </td>
             <td className="whitespace-nowrap">{formatDateRange(request.days)}</td>

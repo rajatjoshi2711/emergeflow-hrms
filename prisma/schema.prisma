@@ -70,11 +70,13 @@ model Employee {
 enum LeaveCode {
   planned
   unplanned
+  // Leave without pay: no balance, no limit, never accrued or lapsed.
+  unpaid
 }
 
 // Accrual cadence (quarterly for full-time, monthly for interns) is derived
 // from Employee.employmentType at accrual time, not stored per leave type -
-// there are only ever two rows here: planned and unplanned.
+// one row per LeaveCode: planned (1), unplanned (2), unpaid (3).
 model LeaveType {
   id   Int       @id @db.SmallInt
   code LeaveCode @unique

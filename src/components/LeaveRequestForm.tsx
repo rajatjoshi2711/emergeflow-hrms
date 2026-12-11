@@ -11,7 +11,7 @@ const DAY_PART_LABEL: Record<string, string> = {
 
 export function LeaveRequestForm() {
   const router = useRouter();
-  const [leaveCode, setLeaveCode] = useState<"planned" | "unplanned">("planned");
+  const [leaveCode, setLeaveCode] = useState<"planned" | "unplanned" | "unpaid">("planned");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [dayPart, setDayPart] = useState<"full" | "first_half" | "second_half">("full");
@@ -66,11 +66,12 @@ export function LeaveRequestForm() {
         Leave type
         <select
           value={leaveCode}
-          onChange={(e) => setLeaveCode(e.target.value as "planned" | "unplanned")}
+          onChange={(e) => setLeaveCode(e.target.value as typeof leaveCode)}
           className="ef-input"
         >
           <option value="planned">Planned</option>
           <option value="unplanned">Unplanned</option>
+          <option value="unpaid">Leave without pay</option>
         </select>
       </label>
 
@@ -126,7 +127,9 @@ export function LeaveRequestForm() {
       <p className="ef-caption">
         {leaveCode === "unplanned"
           ? "Unplanned leave can be filed for past dates, for example a sick day yesterday."
-          : "Planned leave must be for today or later."}
+          : leaveCode === "unpaid"
+            ? "Unpaid, with no limit and no balance to draw from. Still needs your approver's sign-off, and can be filed for past dates."
+            : "Planned leave must be for today or later."}
       </p>
 
       {error && (

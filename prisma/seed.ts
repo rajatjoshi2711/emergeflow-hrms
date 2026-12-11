@@ -18,6 +18,11 @@ async function main() {
     update: {},
     create: { id: 2, code: "unplanned" },
   });
+  await prisma.leaveType.upsert({
+    where: { id: 3 },
+    update: {},
+    create: { id: 3, code: "unpaid" },
+  });
 
   await prisma.holidayPolicy.upsert({
     where: { applicableYear: currentYear },

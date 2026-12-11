@@ -5,6 +5,7 @@ import type { DayPart, LeaveCode } from "@/generated/prisma/enums";
 export const LEAVE_TYPE_ID: Record<LeaveCode, number> = {
   planned: 1,
   unplanned: 2,
+  unpaid: 3,
 };
 
 export function dayAmount(dayPart: DayPart): number {

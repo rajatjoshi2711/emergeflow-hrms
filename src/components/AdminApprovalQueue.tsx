@@ -6,13 +6,14 @@ import type { LeaveRequestModel } from "@/generated/prisma/models/LeaveRequest";
 import type { LeaveRequestDayModel } from "@/generated/prisma/models/LeaveRequestDay";
 import type { LeaveTypeModel } from "@/generated/prisma/models/LeaveType";
 import type { EmployeeModel } from "@/generated/prisma/models/Employee";
-import { dayCount, formatDateRange } from "@/lib/format";
+import { LEAVE_LABEL, dayCount, formatDateRange } from "@/lib/format";
 
 type PendingRequest = LeaveRequestModel & {
   employee: EmployeeModel;
   leaveType: LeaveTypeModel;
   days: LeaveRequestDayModel[];
-  availableBalance: number;
+  /** Null for leave without pay, which has no balance. */
+  availableBalance: number | null;
 };
 
 export function AdminApprovalQueue({ pendingRequests }: { pendingRequests: PendingRequest[] }) {
@@ -54,14 +55,14 @@ export function AdminApprovalQueue({ pendingRequests }: { pendingRequests: Pendi
               <div className="ef-caption">{request.employee.employeeCode}</div>
             </td>
             <td>
-              <span className="capitalize">{request.leaveType.code}</span>
+              <span>{LEAVE_LABEL[request.leaveType.code]}</span>
               {request.isRetroactive && <span className="ef-badge ef-badge-warning ml-2">Retroactive</span>}
             </td>
             <td className="whitespace-nowrap">{formatDateRange(request.days)}</td>
             <td>{dayCount(request.days)}</td>
             {/* availableBalance already nets out pending requests, this one included */}
-            <td style={{ color: request.availableBalance < 0 ? "var(--danger)" : undefined }}>
-              {request.availableBalance}
+            <td style={{ color: (request.availableBalance ?? 0) < 0 ? "var(--danger)" : undefined }}>
+              {request.availableBalance ?? <span className="ef-caption">No limit</span>}
             </td>
             <td className="max-w-[240px] truncate" title={request.reason ?? undefined}>
               {request.reason ?? <span className="ef-caption">None given</span>}
