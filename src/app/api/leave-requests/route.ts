@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { LEAVE_LABEL } from "@/lib/format";
 import { LEAVE_TYPE_ID, dayAmount, enumerateDates, getLeaveBalance } from "@/lib/leave";
 
 const createRequestSchema = z.object({
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
 
   if (leaveCode === "planned" && isRetroactive) {
     return NextResponse.json(
-      { error: "Planned leave can't be requested for past dates" },
+      { error: "Casual leave can't be requested for past dates" },
       { status: 400 }
     );
   }
@@ -86,7 +87,7 @@ export async function POST(request: Request) {
     leaveCode === "unpaid" ? null : await getLeaveBalance(session.employeeId, leaveTypeId, year);
   if (balance && requestedAmount > balance.available) {
     return NextResponse.json(
-      { error: `Only ${balance.available} ${leaveCode} day(s) available this year` },
+      { error: `Only ${balance.available} ${LEAVE_LABEL[leaveCode].toLowerCase()} leave day(s) available this year` },
       { status: 400 }
     );
   }

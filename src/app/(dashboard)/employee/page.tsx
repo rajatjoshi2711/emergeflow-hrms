@@ -59,8 +59,8 @@ export default async function EmployeeOverview() {
       />
 
       <div className={`grid grid-cols-1 gap-4 ${menstrual ? "md:grid-cols-2 2xl:grid-cols-4" : "md:grid-cols-3"}`}>
-        <BalanceCard label="Planned leave" balance={plannedBalance} cadence={leaveCadence} />
-        <BalanceCard label="Unplanned leave" balance={unplannedBalance} cadence={leaveCadence} />
+        <BalanceCard label="Casual leave" balance={plannedBalance} cadence={leaveCadence} />
+        <BalanceCard label="Sick leave" balance={unplannedBalance} cadence={leaveCadence} />
         <BalanceCard label="Work from home" balance={wfhBalance} cadence="2 credited each month" />
         {menstrual && (
           <BalanceCard

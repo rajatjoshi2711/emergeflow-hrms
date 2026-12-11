@@ -69,8 +69,8 @@ export function LeaveRequestForm() {
           onChange={(e) => setLeaveCode(e.target.value as typeof leaveCode)}
           className="ef-input"
         >
-          <option value="planned">Planned</option>
-          <option value="unplanned">Unplanned</option>
+          <option value="planned">Casual</option>
+          <option value="unplanned">Sick</option>
           <option value="unpaid">Leave without pay</option>
         </select>
       </label>
@@ -136,10 +136,10 @@ export function LeaveRequestForm() {
 
       <p className="ef-caption">
         {leaveCode === "unplanned"
-          ? "Unplanned leave can be filed for past dates, for example a sick day yesterday."
+          ? "Sick leave can be filed for past dates, for example a sick day yesterday."
           : leaveCode === "unpaid"
             ? "Unpaid, with no limit and no balance to draw from. Still needs your approver's sign-off, and can be filed for past dates."
-            : "Planned leave must be for today or later."}
+            : "Casual leave must be for today or later."}
       </p>
 
       {error && (

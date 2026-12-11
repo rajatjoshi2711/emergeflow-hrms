@@ -25,7 +25,7 @@ export default async function LeavePage() {
     <>
       <PageHeader
         title="Leave"
-        description={`${planned.available} planned and ${unplanned.available} unplanned days available in ${year}. Leave without pay has no limit${unpaid.used > 0 ? `; ${unpaid.used} day${unpaid.used === 1 ? "" : "s"} taken this year` : ""}.`}
+        description={`${planned.available} casual and ${unplanned.available} sick days available in ${year}. Leave without pay has no limit${unpaid.used > 0 ? `; ${unpaid.used} day${unpaid.used === 1 ? "" : "s"} taken this year` : ""}.`}
       />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[360px_1fr]">
         <Panel title="New request">

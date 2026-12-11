@@ -1,7 +1,10 @@
-/** Display names for leave types; the stored codes are planned / unplanned / unpaid. */
+/**
+ * Display names for leave types. Stored codes are unchanged: planned is shown as
+ * Casual, unplanned as Sick, unpaid as Leave without pay.
+ */
 export const LEAVE_LABEL: Record<string, string> = {
-  planned: "Planned",
-  unplanned: "Unplanned",
+  planned: "Casual",
+  unplanned: "Sick",
   unpaid: "Leave without pay",
 };
 
