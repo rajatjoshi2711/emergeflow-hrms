@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { formatDate } from "@/lib/format";
+import { LEAVE_LABEL, formatDate } from "@/lib/format";
 import { MAX_PAST_LEAVE_DAYS, earliestLeaveDate } from "@/lib/leave-rules";
 
 const DAY_PART_LABEL: Record<string, string> = {
@@ -66,6 +66,8 @@ export function LeaveRequestForm({ fixedHolidays }: { fixedHolidays: FixedHolida
     .filter((x): x is { date: string; why: string } => x !== null);
   const workingDays = pickedDates.length - skipped.length;
   const allSkipped = pickedDates.length > 0 && workingDays === 0;
+  // A half day only applies to a single day, and counts as 0.5.
+  const leaveDays = isSingleDay && dayPart !== "full" ? workingDays * 0.5 : workingDays;
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -185,6 +187,19 @@ export function LeaveRequestForm({ fixedHolidays }: { fixedHolidays: FixedHolida
         </div>
       ) : (
         <p className="ef-caption -mt-2">Weekends and fixed holidays in the range are not counted as leave.</p>
+      )}
+
+      {startDate && endDate && !tooEarly && !allSkipped && (
+        <div
+          className="ef-small flex items-baseline justify-between rounded-[var(--radius-card)] border p-3"
+          style={{ background: "var(--info-soft)", borderColor: "var(--blue-500)" }}
+          aria-live="polite"
+        >
+          <span>You are applying for</span>
+          <strong>
+            {leaveDays} {leaveDays === 1 ? "day" : "days"} of {leaveCode === "unpaid" ? "leave without pay" : `${LEAVE_LABEL[leaveCode].toLowerCase()} leave`}
+          </strong>
+        </div>
       )}
 
       {isSingleDay && (
