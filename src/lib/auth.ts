@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { prisma } from "@/lib/db";
 import type { Role } from "@/generated/prisma/enums";
 
 const SESSION_COOKIE = "session";
@@ -57,7 +58,14 @@ export async function getSession(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  return verifySessionToken(token);
+  const session = await verifySessionToken(token);
+  if (!session) return null;
+  // A deleted (exited) account loses access immediately, even with a cookie still valid.
+  const employee = await prisma.employee.findUnique({
+    where: { id: session.employeeId },
+    select: { status: true },
+  });
+  return employee?.status === "active" ? session : null;
 }
 
 export const SESSION_COOKIE_NAME = SESSION_COOKIE;

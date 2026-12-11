@@ -9,10 +9,12 @@ import { ROLE_LABEL } from "@/lib/roles";
 export function AdminEmployeeAssignment({
   employees,
   admins,
+  currentUserId,
 }: {
   /** Everyone, admins included - gender applies to all of them. */
   employees: EmployeeModel[];
   admins: EmployeeModel[];
+  currentUserId: string;
 }) {
   const router = useRouter();
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -31,11 +33,41 @@ export function AdminEmployeeAssignment({
     }
   }
 
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove(employee: EmployeeModel) {
+    const ok = window.confirm(
+      `Delete ${employee.name} (${employee.employeeCode})?\n\nThey will no longer be able to sign in and will be removed from all lists. Their pending requests are cancelled. Past leave and WFH records are kept.`,
+    );
+    if (!ok) return;
+    setError(null);
+    setSavingId(employee.id);
+    try {
+      const response = await fetch(`/api/admin/employees/${employee.id}`, { method: "DELETE" });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setError(data.error ?? "Could not delete this person.");
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError("Could not reach the server. Try again.");
+    } finally {
+      setSavingId(null);
+    }
+  }
+
   if (employees.length === 0) {
     return <p className="ef-empty">No employees yet. Add someone above.</p>;
   }
 
   return (
+    <>
+    {error && (
+      <p className="ef-small m-4 rounded-[var(--radius-card)] border p-3" style={{ background: "var(--danger-soft)", borderColor: "var(--danger)" }} role="alert">
+        {error}
+      </p>
+    )}
     <table className="ef-table">
       <thead>
         <tr>
@@ -47,6 +79,9 @@ export function AdminEmployeeAssignment({
           <th>Gender</th>
           <th>Joined</th>
           <th>Approver</th>
+          <th>
+            <span className="sr-only">Actions</span>
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -96,9 +131,23 @@ export function AdminEmployeeAssignment({
                 </select>
               )}
             </td>
+            <td className="text-right">
+              {employee.id !== currentUserId && (
+                <button
+                  onClick={() => remove(employee)}
+                  disabled={savingId === employee.id}
+                  className="ef-btn ef-btn-text ef-btn-sm"
+                  style={{ color: "var(--danger)" }}
+                  aria-label={`Delete ${employee.name}`}
+                >
+                  Delete
+                </button>
+              )}
+            </td>
           </tr>
         ))}
       </tbody>
     </table>
+    </>
   );
 }

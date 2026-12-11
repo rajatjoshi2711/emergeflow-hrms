@@ -1,9 +1,11 @@
 import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/auth";
 import { PageHeader, Panel } from "@/components/shell/PageHeader";
 import { AdminEmployeeCreate } from "@/components/AdminEmployeeCreate";
 import { AdminEmployeeAssignment } from "@/components/AdminEmployeeAssignment";
 
 export default async function PeoplePage() {
+  const session = await getSession();
   const people = await prisma.employee.findMany({ where: { status: "active" }, orderBy: { name: "asc" } });
   const admins = people.filter((p) => p.role === "admin");
   const genderMissing = people.filter((p) => !p.gender).length;
@@ -32,7 +34,7 @@ export default async function PeoplePage() {
           <AdminEmployeeCreate admins={admins} />
         </Panel>
         <Panel title="Directory" flush>
-          <AdminEmployeeAssignment employees={people} admins={admins} />
+          <AdminEmployeeAssignment employees={people} admins={admins} currentUserId={session?.employeeId ?? ""} />
         </Panel>
       </div>
     </>
