@@ -58,7 +58,7 @@ export function WfhRequestList({ requests }: { requests: WfhRequestModel[] }) {
       <tbody>
         {requests.map((request) => (
           <tr key={request.id}>
-            <td className="whitespace-nowrap font-medium">{formatDate(request.wfhDate, true)}</td>
+            <td className="whitespace-nowrap font-medium">{formatDate(request.wfhDate)}</td>
             <td className="whitespace-nowrap">
               {request.kind === "menstrual" ? <span className="ef-badge ef-badge-neutral">Menstrual</span> : "Regular"}
             </td>

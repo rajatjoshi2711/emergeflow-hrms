@@ -119,7 +119,7 @@ export function AdminEmployeeAssignment({
                 <option value="male">Male</option>
               </select>
             </td>
-            <td className="whitespace-nowrap">{formatDate(employee.joinDate, true)}</td>
+            <td className="whitespace-nowrap">{formatDate(employee.joinDate)}</td>
             <td>
               {employee.role === "admin" ? (
                 <span className="ef-caption">Not needed</span>

@@ -92,7 +92,7 @@ export default async function EmployeeOverview() {
               <dt style={{ color: "var(--text-secondary)" }}>Type</dt>
               <dd>{employee.employmentType === "intern" ? "Intern" : "Full time"}</dd>
               <dt style={{ color: "var(--text-secondary)" }}>Joined</dt>
-              <dd>{formatDate(employee.joinDate, true)}</dd>
+              <dd>{formatDate(employee.joinDate)}</dd>
               <dt style={{ color: "var(--text-secondary)" }}>Approver</dt>
               <dd>{employee.assignedAdmin?.name ?? (employee.role === "admin" ? "Not needed" : "Unassigned")}</dd>
             </dl>

@@ -44,7 +44,7 @@ export function AdminWfhApprovalQueue({ pendingRequests }: { pendingRequests: Pe
               <div className="font-medium">{request.employee.name}</div>
               <div className="ef-caption">{request.employee.employeeCode}</div>
             </td>
-            <td className="whitespace-nowrap">{formatDate(request.wfhDate, true)}</td>
+            <td className="whitespace-nowrap">{formatDate(request.wfhDate)}</td>
             <td className="max-w-[280px] truncate" title={request.reason}>
               {request.reason}
             </td>

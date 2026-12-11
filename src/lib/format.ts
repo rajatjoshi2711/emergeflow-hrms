@@ -10,14 +10,15 @@ export const LEAVE_LABEL: Record<string, string> = {
 
 type DayLike = { leaveDate: Date; dayPart: string };
 
-/** Dates are stored as UTC calendar days, so always format in UTC. */
-export function formatDate(date: Date, withYear = false): string {
-  return new Date(date).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    ...(withYear ? { year: "numeric" } : {}),
-    timeZone: "UTC",
-  });
+/**
+ * Every date in the UI is shown as DD MMMM YYYY, for example 05 December 2026.
+ * Dates are stored as UTC calendar days, so always format in UTC.
+ */
+export function formatDate(date: Date | string): string {
+  const d = new Date(date);
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  const month = d.toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
+  return `${day} ${month} ${d.getUTCFullYear()}`;
 }
 
 export function formatDateRange(days: DayLike[]): string {

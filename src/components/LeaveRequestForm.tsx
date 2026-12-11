@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { formatDate } from "@/lib/format";
 
 const DAY_PART_LABEL: Record<string, string> = {
   full: "Full day",
@@ -25,12 +26,7 @@ function datesInRange(start: string, end: string): string[] {
 }
 
 function shortDate(iso: string): string {
-  return new Date(`${iso}T00:00:00.000Z`).toLocaleDateString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
+  return formatDate(`${iso}T00:00:00.000Z`);
 }
 
 export function LeaveRequestForm({ fixedHolidays }: { fixedHolidays: FixedHoliday[] }) {

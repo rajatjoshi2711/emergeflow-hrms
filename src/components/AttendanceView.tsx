@@ -1,4 +1,5 @@
 import { getTodayRoster } from "@/lib/roster";
+import { formatDate } from "@/lib/format";
 import { PageHeader, Panel } from "@/components/shell/PageHeader";
 import { TodayRoster } from "@/components/TodayRoster";
 
@@ -19,13 +20,9 @@ function StatTile({ label, value, tone }: { label: string; value: number; tone: 
 export async function AttendanceView() {
   const roster = await getTodayRoster();
   const count = (status: string) => roster.filter((r) => r.status === status).length;
-  const today = new Date().toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    // Matches getTodayRoster, which reads today as a UTC calendar day.
-    timeZone: "UTC",
-  });
+  // Matches getTodayRoster, which reads today as a UTC calendar day.
+  const now = new Date();
+  const today = `${now.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })}, ${formatDate(now)}`;
 
   return (
     <>
