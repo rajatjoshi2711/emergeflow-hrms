@@ -45,7 +45,7 @@ export async function POST(request: Request) {
 
   await prisma.employee.update({
     where: { id: employee.id },
-    data: { passwordHash: await bcrypt.hash(newPassword, 10) },
+    data: { passwordHash: await bcrypt.hash(newPassword, 10), mustChangePassword: false },
   });
 
   // Re-issue this device's cookie so the person stays signed in. Sessions on

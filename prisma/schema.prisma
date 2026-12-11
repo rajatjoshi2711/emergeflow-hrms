@@ -44,6 +44,8 @@ model Employee {
   gender         Gender?
   joinDate       DateTime       @map("join_date") @db.Date
   status         EmployeeStatus @default(active)
+  // True while the person still has the one-time password an admin shared with them.
+  mustChangePassword Boolean    @default(false) @map("must_change_password")
 
   assignedAdminId String?    @map("assigned_admin_id")
   assignedAdmin   Employee?  @relation("AdminAssignment", fields: [assignedAdminId], references: [id])

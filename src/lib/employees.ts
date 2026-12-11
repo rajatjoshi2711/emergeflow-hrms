@@ -79,6 +79,8 @@ export async function createEmployee(input: CreateEmployeeInput): Promise<Create
       gender: input.gender,
       joinDate: input.joinDate,
       assignedAdminId,
+      // A generated password is a one-time password: it must be replaced at first sign-in.
+      mustChangePassword: generated,
     },
   });
 

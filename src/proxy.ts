@@ -13,12 +13,13 @@ function getSecretKey() {
   return new TextEncoder().encode(process.env.JWT_SECRET);
 }
 
-async function readRole(request: NextRequest): Promise<string | null> {
+async function readSession(request: NextRequest): Promise<{ role: string; mustChangePassword: boolean } | null> {
   const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, getSecretKey());
-    return typeof payload.role === "string" ? payload.role : null;
+    if (typeof payload.role !== "string") return null;
+    return { role: payload.role, mustChangePassword: payload.mustChangePassword === true };
   } catch {
     return null;
   }
@@ -26,12 +27,19 @@ async function readRole(request: NextRequest): Promise<string | null> {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const role = await readRole(request);
+  const session = await readSession(request);
 
-  if (!role) {
+  if (!session) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("from", pathname);
     return NextResponse.redirect(loginUrl);
+  }
+
+  const { role } = session;
+
+  // Someone still on a one-time password can only reach Account until they replace it.
+  if (session.mustChangePassword && !pathname.startsWith("/account")) {
+    return NextResponse.redirect(new URL("/account", request.url));
   }
 
   // Everyone manages their own account, whatever their role.

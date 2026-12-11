@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ROLE_HOME } from "@/lib/roles";
 import { Logo } from "@/components/Logo";
+import { PasswordInput } from "@/components/PasswordInput";
 import type { Role } from "@/generated/prisma/enums";
 
 export default function LoginPage() {
@@ -31,7 +32,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push(ROLE_HOME[data.role as Role] ?? "/");
+      router.push(data.mustChangePassword ? "/account" : (ROLE_HOME[data.role as Role] ?? "/"));
       router.refresh();
     } catch {
       setError("Could not reach the server. Try again.");
@@ -67,12 +68,10 @@ export default function LoginPage() {
 
           <label className="ef-label">
             Password
-            <input
-              type="password"
+            <PasswordInput
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="ef-input"
               autoComplete="current-password"
             />
           </label>

@@ -1,10 +1,13 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { PasswordInput } from "@/components/PasswordInput";
 
 const MIN_LENGTH = 10;
 
-export function ChangePasswordForm() {
+export function ChangePasswordForm({ forced = false, homePath = "/" }: { forced?: boolean; homePath?: string }) {
+  const router = useRouter();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -42,6 +45,10 @@ export function ChangePasswordForm() {
       setNewPassword("");
       setConfirmPassword("");
       setDone(true);
+      if (forced) {
+        router.push(homePath);
+        router.refresh();
+      }
     } catch {
       setError("Could not reach the server. Try again.");
     } finally {
@@ -54,44 +61,44 @@ export function ChangePasswordForm() {
 
       <label className="ef-label">
         Current password
-        <input
-          type="password"
+        <PasswordInput
           required
           autoComplete="current-password"
           value={currentPassword}
           onChange={(e) => setCurrentPassword(e.target.value)}
-          className="ef-input"
-
         />
       </label>
 
       <label className="ef-label">
         New password
-        <input
-          type="password"
+        <PasswordInput
           required
           minLength={MIN_LENGTH}
           autoComplete="new-password"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
-          className="ef-input"
-
         />
-        <span className="ef-caption">At least {MIN_LENGTH} characters.</span>
       </label>
 
       <label className="ef-label">
         Confirm new password
-        <input
-          type="password"
+        <PasswordInput
           required
           autoComplete="new-password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
-          className="ef-input"
-
         />
       </label>
+
+      <div className="ef-caption">
+        <p className="font-semibold">Your new password must:</p>
+        <ul className="ml-4 list-disc">
+          <li>be at least {MIN_LENGTH} characters long</li>
+          <li>be different from your current password</li>
+          <li>match in both new password fields</li>
+        </ul>
+        <p className="mt-1">Letters, numbers, spaces and symbols are all allowed.</p>
+      </div>
 
       {error && (
         <p className="ef-small" style={{ color: "var(--danger)" }}>

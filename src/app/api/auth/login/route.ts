@@ -33,8 +33,9 @@ export async function POST(request: Request) {
     role: employee.role,
     employeeCode: employee.employeeCode,
     name: employee.name,
+    mustChangePassword: employee.mustChangePassword,
   });
   await setSessionCookie(token);
 
-  return NextResponse.json({ role: employee.role });
+  return NextResponse.json({ role: employee.role, mustChangePassword: employee.mustChangePassword });
 }
