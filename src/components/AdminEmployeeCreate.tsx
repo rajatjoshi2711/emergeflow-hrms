@@ -6,6 +6,10 @@ import type { EmployeeModel } from "@/generated/prisma/models/Employee";
 
 type Created = { name: string; email: string; employeeCode: string; role: string; password: string };
 
+// Kept outside React state so the password survives re-renders and remounts after
+// router.refresh(). It lives only in memory, so a full page reload clears it.
+let lastCreated: Created | null = null;
+
 export function AdminEmployeeCreate({ admins }: { admins: EmployeeModel[] }) {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -19,7 +23,7 @@ export function AdminEmployeeCreate({ admins }: { admins: EmployeeModel[] }) {
   const [assignedAdminId, setAssignedAdminId] = useState(admins[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [created, setCreated] = useState<Created | null>(null);
+  const [created, setCreated] = useState<Created | null>(() => lastCreated);
   const [copied, setCopied] = useState(false);
 
   const needsApprover = role !== "admin";
@@ -53,7 +57,8 @@ export function AdminEmployeeCreate({ admins }: { admins: EmployeeModel[] }) {
         return;
       }
 
-      setCreated({ ...data.employee, password: data.password });
+      lastCreated = { ...data.employee, password: data.password };
+      setCreated(lastCreated);
       setCopied(false);
       setName("");
       setEmail("");
@@ -85,7 +90,7 @@ export function AdminEmployeeCreate({ admins }: { admins: EmployeeModel[] }) {
             Created {created.name} ({created.employeeCode}, {created.role})
           </p>
           <p className="ef-caption mb-3">
-            {created.email}. This password is shown once. Copy it now, and ask them to change it from Account after signing in.
+            {created.email}. This password stays here until you dismiss it or reload the page. Copy it before then, and ask them to change it from Account after signing in.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <code
@@ -97,7 +102,10 @@ export function AdminEmployeeCreate({ admins }: { admins: EmployeeModel[] }) {
             <button onClick={copyPassword} className="ef-btn ef-btn-secondary ef-btn-sm">
               {copied ? "Copied" : "Copy"}
             </button>
-            <button onClick={() => setCreated(null)} className="ef-btn ef-btn-text ef-btn-sm">
+            <button onClick={() => {
+                lastCreated = null;
+                setCreated(null);
+              }} className="ef-btn ef-btn-text ef-btn-sm">
               Dismiss
             </button>
           </div>
