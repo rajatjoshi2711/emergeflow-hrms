@@ -118,3 +118,21 @@ export function workingLeaveDates(dates: Date[], fixedHolidays: Date[]): Date[] 
     return !holidayKeys.has(date.toISOString().slice(0, 10));
   });
 }
+
+type BookedDay = { leaveDate: Date; dayPart: string };
+
+/**
+ * Days of a new leave request that clash with leave already pending or approved.
+ * A full day clashes with anything on that date. Half days clash only with the
+ * same half, so a first half and a second half can sit on the same day.
+ */
+export function clashingLeaveDays(newDates: Date[], newDayPart: string, booked: BookedDay[]): Date[] {
+  return newDates.filter((date) => {
+    const key = date.toISOString().slice(0, 10);
+    return booked.some(
+      (b) =>
+        b.leaveDate.toISOString().slice(0, 10) === key &&
+        (newDayPart === "full" || b.dayPart === "full" || b.dayPart === newDayPart)
+    );
+  });
+}

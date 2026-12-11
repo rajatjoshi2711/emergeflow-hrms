@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  clashingLeaveDays,
   workingLeaveDates,
   FULL_TIME_QUARTERLY_LEAVE_PER_TYPE,
   INTERN_MONTHLY_LEAVE_PER_TYPE,
@@ -216,5 +217,30 @@ describe("workingLeaveDates", () => {
 
   it("returns nothing for a weekend-only range", () => {
     expect(workingLeaveDates([d("2026-12-12"), d("2026-12-13")], [])).toEqual([]);
+  });
+});
+
+describe("clashingLeaveDays", () => {
+  const d = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+  const day = d("2026-12-14");
+
+  it("blocks any leave on a day that already has a full day", () => {
+    const booked = [{ leaveDate: day, dayPart: "full" }];
+    expect(clashingLeaveDays([day], "full", booked)).toHaveLength(1);
+    expect(clashingLeaveDays([day], "first_half", booked)).toHaveLength(1);
+  });
+
+  it("blocks a full day when a half day is already booked", () => {
+    expect(clashingLeaveDays([day], "full", [{ leaveDate: day, dayPart: "second_half" }])).toHaveLength(1);
+  });
+
+  it("allows the other half but not the same half", () => {
+    const booked = [{ leaveDate: day, dayPart: "first_half" }];
+    expect(clashingLeaveDays([day], "second_half", booked)).toHaveLength(0);
+    expect(clashingLeaveDays([day], "first_half", booked)).toHaveLength(1);
+  });
+
+  it("ignores other dates", () => {
+    expect(clashingLeaveDays([day], "full", [{ leaveDate: d("2026-12-15"), dayPart: "full" }])).toHaveLength(0);
   });
 });

@@ -3,7 +3,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { LEAVE_LABEL } from "@/lib/format";
-import { workingLeaveDates } from "@/lib/leave-rules";
+import { clashingLeaveDays, workingLeaveDates } from "@/lib/leave-rules";
+import { formatDate } from "@/lib/format";
 import { LEAVE_TYPE_ID, dayAmount, enumerateDates, getLeaveBalance } from "@/lib/leave";
 
 const createRequestSchema = z.object({
@@ -83,6 +84,24 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Half-day requests must be a single day" },
       { status: 400 }
+    );
+  }
+
+  // No overlapping leave: pending and approved requests both hold their days.
+  const booked = await prisma.leaveRequestDay.findMany({
+    where: {
+      leaveDate: { in: dates },
+      leaveRequest: { employeeId: session.employeeId, status: { in: ["pending", "approved"] } },
+    },
+    select: { leaveDate: true, dayPart: true },
+  });
+  const clashes = clashingLeaveDays(dates, dayPart, booked);
+  if (clashes.length > 0) {
+    return NextResponse.json(
+      {
+        error: `You already have leave applied on ${clashes.map((c) => formatDate(c)).join(", ")}. Cancel that request first, or pick other dates.`,
+      },
+      { status: 409 }
     );
   }
 
