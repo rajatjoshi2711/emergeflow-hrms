@@ -9,7 +9,31 @@ const DAY_PART_LABEL: Record<string, string> = {
   second_half: "Second half",
 };
 
-export function LeaveRequestForm() {
+type FixedHoliday = { name: string; date: string };
+
+/** Every date from start to end (YYYY-MM-DD strings), inclusive. */
+function datesInRange(start: string, end: string): string[] {
+  if (!start || !end || start > end) return [];
+  const dates: string[] = [];
+  const cursor = new Date(`${start}T00:00:00.000Z`);
+  const last = new Date(`${end}T00:00:00.000Z`);
+  while (cursor <= last && dates.length < 400) {
+    dates.push(cursor.toISOString().slice(0, 10));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return dates;
+}
+
+function shortDate(iso: string): string {
+  return new Date(`${iso}T00:00:00.000Z`).toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
+export function LeaveRequestForm({ fixedHolidays }: { fixedHolidays: FixedHoliday[] }) {
   const router = useRouter();
   const [leaveCode, setLeaveCode] = useState<"planned" | "unplanned" | "unpaid">("planned");
   const [startDate, setStartDate] = useState("");
@@ -21,6 +45,20 @@ export function LeaveRequestForm() {
   const [submitting, setSubmitting] = useState(false);
 
   const isSingleDay = startDate !== "" && startDate === endDate;
+
+  // Same rule as the server: weekends and fixed holidays are not counted.
+  const holidayByDate = new Map(fixedHolidays.map((h) => [h.date, h.name]));
+  const pickedDates = datesInRange(startDate, endDate);
+  const skipped = pickedDates
+    .map((date) => {
+      const weekday = new Date(`${date}T00:00:00.000Z`).getUTCDay();
+      if (weekday === 0 || weekday === 6) return { date, why: "weekend" };
+      const holiday = holidayByDate.get(date);
+      return holiday ? { date, why: holiday } : null;
+    })
+    .filter((x): x is { date: string; why: string } => x !== null);
+  const workingDays = pickedDates.length - skipped.length;
+  const allSkipped = pickedDates.length > 0 && workingDays === 0;
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -107,7 +145,28 @@ export function LeaveRequestForm() {
           />
         </label>
       </div>
-      <p className="ef-caption -mt-2">Weekends and fixed holidays in the range are not counted as leave.</p>
+      {skipped.length > 0 ? (
+        <div
+          className="ef-small rounded-[var(--radius-card)] border p-3"
+          style={{
+            background: allSkipped ? "var(--danger-soft)" : "var(--warning-soft)",
+            borderColor: allSkipped ? "var(--danger)" : "var(--warning)",
+          }}
+          role="alert"
+        >
+          <p className="font-semibold">
+            {allSkipped
+              ? "You can't apply for leave on a weekend or fixed holiday."
+              : `Only ${workingDays} working day${workingDays === 1 ? "" : "s"} will be counted as leave.`}
+          </p>
+          <p>
+            Not counted:{" "}
+            {skipped.map((s) => `${shortDate(s.date)} (${s.why === "weekend" ? "weekend" : s.why})`).join(", ")}.
+          </p>
+        </div>
+      ) : (
+        <p className="ef-caption -mt-2">Weekends and fixed holidays in the range are not counted as leave.</p>
+      )}
 
       {isSingleDay && (
         <label className="ef-label">
@@ -160,7 +219,7 @@ export function LeaveRequestForm() {
         </p>
       )}
 
-      <button type="submit" disabled={submitting} className="ef-btn ef-btn-primary">
+      <button type="submit" disabled={submitting || allSkipped} className="ef-btn ef-btn-primary">
         {submitting ? "Submitting..." : "Submit request"}
       </button>
     </form>

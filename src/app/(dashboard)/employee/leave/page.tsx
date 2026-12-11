@@ -10,7 +10,7 @@ export default async function LeavePage() {
   if (!session) return null;
 
   const year = new Date().getFullYear();
-  const [planned, unplanned, unpaid, requests] = await Promise.all([
+  const [planned, unplanned, unpaid, requests, fixedHolidays] = await Promise.all([
     getLeaveBalance(session.employeeId, LEAVE_TYPE_ID.planned, year),
     getLeaveBalance(session.employeeId, LEAVE_TYPE_ID.unplanned, year),
     getLeaveBalance(session.employeeId, LEAVE_TYPE_ID.unpaid, year),
@@ -18,6 +18,11 @@ export default async function LeavePage() {
       where: { employeeId: session.employeeId },
       include: { days: true, leaveType: true },
       orderBy: { requestedAt: "desc" },
+    }),
+    // This year and next, so a range picked in late December still gets warnings.
+    prisma.holiday.findMany({
+      where: { holidayType: "fixed", applicableYear: { in: [year, year + 1] } },
+      select: { name: true, holidayDate: true },
     }),
   ]);
 
@@ -29,7 +34,9 @@ export default async function LeavePage() {
       />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[360px_1fr]">
         <Panel title="New request">
-          <LeaveRequestForm />
+          <LeaveRequestForm
+            fixedHolidays={fixedHolidays.map((h) => ({ name: h.name, date: h.holidayDate.toISOString().slice(0, 10) }))}
+          />
         </Panel>
         <Panel title="All requests" flush>
           <LeaveRequestList requests={requests} />
