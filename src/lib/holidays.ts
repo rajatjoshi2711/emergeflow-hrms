@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { FLOATING_MIN_NOTICE_DAYS, hasFloatingNotice } from "@/lib/leave-rules";
 
 export async function getHolidaysForYear(year: number) {
   return prisma.holiday.findMany({
@@ -22,6 +23,15 @@ export type FloatingSelectionResult =
   | { ok: true }
   | { ok: false; status: number; error: string };
 
+function startOfTodayUtc(): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+/**
+ * Requests a floating holiday. It needs a week's notice and goes to the person's
+ * approving admin, like leave. Someone with no approver (an admin) is approved at once.
+ */
 export async function selectFloatingHoliday(
   employeeId: string,
   holidayId: string,
@@ -32,32 +42,90 @@ export async function selectFloatingHoliday(
     return { ok: false, status: 404, error: "Floating holiday not found for this year" };
   }
 
+  if (!hasFloatingNotice(holiday.holidayDate, startOfTodayUtc())) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Floating holidays must be requested at least ${FLOATING_MIN_NOTICE_DAYS} days before the day`,
+    };
+  }
+
   const existing = await prisma.floatingHolidaySelection.findUnique({
     where: { employeeId_holidayId: { employeeId, holidayId } },
   });
-  if (existing) {
-    return { ok: false, status: 400, error: "Already selected" };
+  if (existing && (existing.status === "pending" || existing.status === "approved")) {
+    return { ok: false, status: 400, error: "Already requested" };
   }
 
   const policy = await getHolidayPolicy(year);
   const cap = policy?.maxFloatingHolidaysPerEmp ?? 0;
-  const currentCount = await prisma.floatingHolidaySelection.count({ where: { employeeId, year } });
+  const currentCount = await prisma.floatingHolidaySelection.count({
+    where: { employeeId, year, status: { in: ["pending", "approved"] } },
+  });
   if (currentCount >= cap) {
-    return { ok: false, status: 400, error: `You can select at most ${cap} floating holiday(s) this year` };
+    return { ok: false, status: 400, error: `You can request at most ${cap} floating holiday(s) this year` };
   }
 
-  await prisma.floatingHolidaySelection.create({ data: { employeeId, holidayId, year } });
+  const employee = await prisma.employee.findUnique({ where: { id: employeeId }, select: { assignedAdminId: true } });
+  const autoApprove = !employee?.assignedAdminId;
+  const data = {
+    status: autoApprove ? ("approved" as const) : ("pending" as const),
+    approverId: null,
+    requestedAt: new Date(),
+    decidedAt: autoApprove ? new Date() : null,
+  };
+
+  // A rejected or cancelled pick keeps its row, so asking again reuses it.
+  await prisma.floatingHolidaySelection.upsert({
+    where: { employeeId_holidayId: { employeeId, holidayId } },
+    update: data,
+    create: { employeeId, holidayId, year, ...data },
+  });
   return { ok: true };
 }
 
+/** Withdraws a pending or approved floating holiday, as long as the day hasn't passed. */
 export async function removeFloatingSelection(employeeId: string, holidayId: string): Promise<FloatingSelectionResult> {
   const existing = await prisma.floatingHolidaySelection.findUnique({
     where: { employeeId_holidayId: { employeeId, holidayId } },
+    include: { holiday: true },
   });
-  if (!existing) {
-    return { ok: false, status: 404, error: "Selection not found" };
+  if (!existing || (existing.status !== "pending" && existing.status !== "approved")) {
+    return { ok: false, status: 404, error: "Request not found" };
+  }
+  if (existing.holiday.holidayDate.getTime() < startOfTodayUtc().getTime()) {
+    return { ok: false, status: 400, error: "That holiday has already passed" };
   }
 
-  await prisma.floatingHolidaySelection.delete({ where: { employeeId_holidayId: { employeeId, holidayId } } });
+  await prisma.floatingHolidaySelection.update({
+    where: { employeeId_holidayId: { employeeId, holidayId } },
+    data: { status: "cancelled" },
+  });
+  return { ok: true };
+}
+
+/** Approves or rejects a pending floating holiday request from someone the admin approves for. */
+export async function decideFloatingHoliday(
+  employeeId: string,
+  holidayId: string,
+  adminId: string,
+  decision: "approved" | "rejected"
+): Promise<FloatingSelectionResult> {
+  const request = await prisma.floatingHolidaySelection.findUnique({
+    where: { employeeId_holidayId: { employeeId, holidayId } },
+    include: { employee: true },
+  });
+  if (!request) return { ok: false, status: 404, error: "Request not found" };
+  if (request.employee.assignedAdminId !== adminId) {
+    return { ok: false, status: 403, error: "Not authorized for this employee" };
+  }
+  if (request.status !== "pending") {
+    return { ok: false, status: 400, error: "Request is no longer pending" };
+  }
+
+  await prisma.floatingHolidaySelection.update({
+    where: { employeeId_holidayId: { employeeId, holidayId } },
+    data: { status: decision, approverId: adminId, decidedAt: new Date() },
+  });
   return { ok: true };
 }

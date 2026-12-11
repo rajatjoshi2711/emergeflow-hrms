@@ -21,15 +21,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   if (session.role === "admin") {
     const assignedToMe = { status: "pending" as const, employee: { assignedAdminId: session.employeeId } };
-    const [pendingLeave, pendingWfh] = await Promise.all([
+    const [pendingLeave, pendingWfh, pendingFloating] = await Promise.all([
       prisma.leaveRequest.count({ where: assignedToMe }),
       prisma.wfhRequest.count({ where: assignedToMe }),
+      prisma.floatingHolidaySelection.count({ where: assignedToMe }),
     ]);
 
     groups.push({
       label: "Administration",
       items: [
-        { href: "/admin", label: "Approvals", icon: "approvals", count: pendingLeave + pendingWfh },
+        { href: "/admin", label: "Approvals", icon: "approvals", count: pendingLeave + pendingWfh + pendingFloating },
         { href: "/admin/attendance", label: "Attendance today", icon: "attendance" },
         { href: "/admin/people", label: "People", icon: "people" },
         { href: "/admin/holidays", label: "Holiday calendar", icon: "holidayAdmin" },

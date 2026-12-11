@@ -4,6 +4,7 @@ import { getLeaveBalance } from "@/lib/leave";
 import { PageHeader, Panel } from "@/components/shell/PageHeader";
 import { AdminApprovalQueue } from "@/components/AdminApprovalQueue";
 import { AdminWfhApprovalQueue } from "@/components/AdminWfhApprovalQueue";
+import { AdminFloatingApprovalQueue } from "@/components/AdminFloatingApprovalQueue";
 import { AdminRecentDecisions } from "@/components/AdminRecentDecisions";
 
 export default async function ApprovalsPage() {
@@ -12,7 +13,7 @@ export default async function ApprovalsPage() {
 
   const assignedToMe = { status: "pending" as const, employee: { assignedAdminId: session.employeeId } };
 
-  const [pending, pendingWfh, recentDecisions, reportCount] = await Promise.all([
+  const [pending, pendingWfh, recentDecisions, reportCount, pendingFloating] = await Promise.all([
     prisma.leaveRequest.findMany({
       where: assignedToMe,
       include: { employee: true, leaveType: true, days: true },
@@ -30,6 +31,11 @@ export default async function ApprovalsPage() {
       take: 10,
     }),
     prisma.employee.count({ where: { assignedAdminId: session.employeeId, status: "active" } }),
+    prisma.floatingHolidaySelection.findMany({
+      where: assignedToMe,
+      include: { employee: true, holiday: true },
+      orderBy: { requestedAt: "asc" },
+    }),
   ]);
 
   const pendingWithBalance = await Promise.all(
@@ -41,7 +47,7 @@ export default async function ApprovalsPage() {
     })
   );
 
-  const waiting = pending.length + pendingWfh.length;
+  const waiting = pending.length + pendingWfh.length + pendingFloating.length;
 
   return (
     <>
@@ -59,6 +65,9 @@ export default async function ApprovalsPage() {
         </Panel>
         <Panel title={`Work-from-home requests (${pendingWfh.length})`} flush>
           <AdminWfhApprovalQueue pendingRequests={pendingWfh} />
+        </Panel>
+        <Panel title={`Floating holiday requests (${pendingFloating.length})`} flush>
+          <AdminFloatingApprovalQueue pendingRequests={pendingFloating} />
         </Panel>
         <Panel title="Your recent decisions" flush>
           <AdminRecentDecisions decisions={recentDecisions} />

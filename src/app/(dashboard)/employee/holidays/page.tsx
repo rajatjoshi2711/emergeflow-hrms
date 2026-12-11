@@ -19,12 +19,12 @@ export default async function HolidaysPage() {
     <>
       <PageHeader
         title={`Holidays ${year}`}
-        description={`Fixed holidays apply to everyone. Choose up to ${cap} floating holiday${cap === 1 ? "" : "s"}.`}
+        description={`Fixed holidays apply to everyone. Request up to ${cap} floating holiday${cap === 1 ? "" : "s"}, at least a week ahead. Your approver signs off on each one.`}
       />
       <HolidayCalendar
         fixedHolidays={holidays.filter((h) => h.holidayType === "fixed")}
         floatingHolidays={holidays.filter((h) => h.holidayType === "floating")}
-        selectedHolidayIds={selections.map((s) => s.holidayId)}
+        selections={selections.map((s) => ({ holidayId: s.holidayId, status: s.status }))}
         cap={cap}
       />
     </>

@@ -5,6 +5,15 @@ import { useState } from "react";
 import type { HolidayModel } from "@/generated/prisma/models/Holiday";
 import { Panel } from "@/components/shell/PageHeader";
 import { formatDate } from "@/lib/format";
+import { FLOATING_MIN_NOTICE_DAYS, hasFloatingNotice } from "@/lib/leave-rules";
+
+type Selection = { holidayId: string; status: string };
+
+const STATUS_BADGE: Record<string, { label: string; className: string }> = {
+  pending: { label: "Pending approval", className: "ef-badge-warning" },
+  approved: { label: "Approved", className: "ef-badge-success" },
+  rejected: { label: "Rejected", className: "ef-badge-danger" },
+};
 
 function weekday(date: Date) {
   return new Date(date).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
@@ -13,18 +22,21 @@ function weekday(date: Date) {
 export function HolidayCalendar({
   fixedHolidays,
   floatingHolidays,
-  selectedHolidayIds,
+  selections,
   cap,
 }: {
   fixedHolidays: HolidayModel[];
   floatingHolidays: HolidayModel[];
-  selectedHolidayIds: string[];
+  selections: Selection[];
   cap: number;
 }) {
   const router = useRouter();
   const [actingId, setActingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const selectedCount = selectedHolidayIds.length;
+  const statusById = new Map(selections.map((s) => [s.holidayId, s.status]));
+  const activeCount = selections.filter((s) => s.status === "pending" || s.status === "approved").length;
+  const now = new Date();
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
   async function toggle(holidayId: string, selected: boolean) {
     setActingId(holidayId);
@@ -78,8 +90,8 @@ export function HolidayCalendar({
       <Panel
         title="Floating holidays"
         actions={
-          <span className={`ef-badge ${selectedCount >= cap && cap > 0 ? "ef-badge-success" : "ef-badge-neutral"}`}>
-            {selectedCount} of {cap} chosen
+          <span className={`ef-badge ${activeCount >= cap && cap > 0 ? "ef-badge-success" : "ef-badge-neutral"}`}>
+            {activeCount} of {cap} requested
           </span>
         }
         flush
@@ -103,23 +115,44 @@ export function HolidayCalendar({
             </thead>
             <tbody>
               {floatingHolidays.map((holiday) => {
-                const selected = selectedHolidayIds.includes(holiday.id);
+                const status = statusById.get(holiday.id);
+                const selected = status === "pending" || status === "approved";
+                const badge = status ? STATUS_BADGE[status] : undefined;
+                const holidayDate = new Date(holiday.holidayDate);
+                const passed = holidayDate.getTime() < today.getTime();
+                const tooSoon = !hasFloatingNotice(holidayDate, today);
                 return (
                   <tr key={holiday.id}>
                     <td className="whitespace-nowrap">{formatDate(holiday.holidayDate)}</td>
                     <td className="ef-caption">{weekday(holiday.holidayDate)}</td>
                     <td className="font-medium">
                       {holiday.name}
-                      {selected && <span className="ef-badge ef-badge-success ml-2">Chosen</span>}
+                      {badge && <span className={`ef-badge ${badge.className} ml-2`}>{badge.label}</span>}
                     </td>
                     <td className="text-right">
-                      <button
-                        onClick={() => toggle(holiday.id, selected)}
-                        disabled={actingId === holiday.id || (!selected && selectedCount >= cap)}
-                        className={`ef-btn ef-btn-sm ${selected ? "ef-btn-secondary" : "ef-btn-primary"}`}
-                      >
-                        {actingId === holiday.id ? "Saving..." : selected ? "Remove" : "Choose"}
-                      </button>
+                      {selected ? (
+                        !passed && (
+                          <button
+                            onClick={() => toggle(holiday.id, true)}
+                            disabled={actingId === holiday.id}
+                            className="ef-btn ef-btn-sm ef-btn-secondary"
+                          >
+                            {actingId === holiday.id ? "Saving..." : "Withdraw"}
+                          </button>
+                        )
+                      ) : tooSoon ? (
+                        <span className="ef-caption">
+                          {passed ? "Passed" : `Needs ${FLOATING_MIN_NOTICE_DAYS} days' notice`}
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => toggle(holiday.id, false)}
+                          disabled={actingId === holiday.id || activeCount >= cap}
+                          className="ef-btn ef-btn-sm ef-btn-primary"
+                        >
+                          {actingId === holiday.id ? "Saving..." : status === "rejected" ? "Request again" : "Request"}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );

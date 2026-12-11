@@ -146,3 +146,13 @@ export function earliestLeaveDate(today: Date): Date {
   earliest.setUTCDate(earliest.getUTCDate() - MAX_PAST_LEAVE_DAYS);
   return earliest;
 }
+
+/** A floating holiday must be requested at least this many days before it falls. */
+export const FLOATING_MIN_NOTICE_DAYS = 7;
+
+/** True when the holiday is at least a week away from today (both UTC calendar days). */
+export function hasFloatingNotice(holidayDate: Date, today: Date): boolean {
+  const latest = new Date(today);
+  latest.setUTCDate(latest.getUTCDate() + FLOATING_MIN_NOTICE_DAYS);
+  return holidayDate.getTime() >= latest.getTime();
+}

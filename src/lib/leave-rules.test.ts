@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  hasFloatingNotice,
   earliestLeaveDate,
   clashingLeaveDays,
   workingLeaveDates,
@@ -249,5 +250,15 @@ describe("clashingLeaveDays", () => {
 describe("earliestLeaveDate", () => {
   it("is 15 days before today, across a month boundary", () => {
     expect(earliestLeaveDate(new Date("2026-12-11T00:00:00.000Z")).toISOString().slice(0, 10)).toBe("2026-11-26");
+  });
+});
+
+describe("hasFloatingNotice", () => {
+  const today = new Date("2026-12-11T00:00:00.000Z");
+  it("accepts a holiday exactly a week away", () => {
+    expect(hasFloatingNotice(new Date("2026-12-18T00:00:00.000Z"), today)).toBe(true);
+  });
+  it("rejects one six days away", () => {
+    expect(hasFloatingNotice(new Date("2026-12-17T00:00:00.000Z"), today)).toBe(false);
   });
 });

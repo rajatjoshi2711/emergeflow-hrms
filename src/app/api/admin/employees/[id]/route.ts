@@ -39,7 +39,8 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
     }
     const pending =
       (await prisma.leaveRequest.count({ where: { approverId: id, status: "pending" } })) +
-      (await prisma.wfhRequest.count({ where: { approverId: id, status: "pending" } }));
+      (await prisma.wfhRequest.count({ where: { approverId: id, status: "pending" } })) +
+      (await prisma.floatingHolidaySelection.count({ where: { status: "pending", employee: { assignedAdminId: id } } }));
     if (pending > 0) {
       return NextResponse.json(
         { error: `${employee.name} has ${pending} pending ${pending === 1 ? "request" : "requests"} to decide. Clear them first.` },
@@ -52,6 +53,7 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
     // Links from other people's records.
     prisma.employee.updateMany({ where: { assignedAdminId: id }, data: { assignedAdminId: null } }),
     prisma.leaveRequest.updateMany({ where: { approverId: id, employeeId: { not: id } }, data: { approverId: null } }),
+    prisma.floatingHolidaySelection.updateMany({ where: { approverId: id, employeeId: { not: id } }, data: { approverId: null } }),
     prisma.wfhRequest.updateMany({ where: { approverId: id, employeeId: { not: id } }, data: { approverId: null } }),
     prisma.leaveLedgerEntry.updateMany({ where: { createdById: id, employeeId: { not: id } }, data: { createdById: null } }),
     // Their own records, children before parents.
@@ -120,7 +122,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     }
     const pending =
       (await prisma.leaveRequest.count({ where: { approverId: id, status: "pending" } })) +
-      (await prisma.wfhRequest.count({ where: { approverId: id, status: "pending" } }));
+      (await prisma.wfhRequest.count({ where: { approverId: id, status: "pending" } })) +
+      (await prisma.floatingHolidaySelection.count({ where: { status: "pending", employee: { assignedAdminId: id } } }));
     if (pending > 0) {
       return NextResponse.json(
         { error: `${employee.name} has ${pending} pending ${pending === 1 ? "request" : "requests"} to decide. Clear them first.` },

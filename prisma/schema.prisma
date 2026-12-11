@@ -60,7 +60,8 @@ model Employee {
   wfhRequestsApproved       WfhRequest[]               @relation("WfhApprover")
   wfhLedgerEntries          WfhLedgerEntry[]
   wfhBalances               WfhBalance[]
-  floatingHolidaySelections FloatingHolidaySelection[]
+  floatingHolidaySelections FloatingHolidaySelection[] @relation("FloatingRequester")
+  floatingHolidaysApproved  FloatingHolidaySelection[] @relation("FloatingApprover")
 
   @@map("employees")
 }
@@ -266,10 +267,16 @@ model HolidayPolicy {
 
 model FloatingHolidaySelection {
   employeeId String   @map("employee_id")
-  employee   Employee @relation(fields: [employeeId], references: [id])
+  employee   Employee @relation("FloatingRequester", fields: [employeeId], references: [id])
   holidayId  String   @map("holiday_id")
   holiday    Holiday  @relation(fields: [holidayId], references: [id])
   year       Int
+  // Floating holidays need approval like leave. Picks made before this existed were approved.
+  status      RequestStatus @default(pending)
+  approverId  String?       @map("approver_id")
+  approver    Employee?     @relation("FloatingApprover", fields: [approverId], references: [id])
+  requestedAt DateTime      @default(now()) @map("requested_at") @db.Timestamptz(3)
+  decidedAt   DateTime?     @map("decided_at") @db.Timestamptz(3)
 
   @@id([employeeId, holidayId])
   @@map("floating_holiday_selections")
