@@ -18,7 +18,7 @@ export default async function HolidaysPage() {
   return (
     <>
       <PageHeader
-        title={`Holidays ${year}`}
+        title="Holidays"
         description={`Fixed holidays apply to everyone. Request up to ${cap} floating holiday${cap === 1 ? "" : "s"}, at least a week ahead. Your approver signs off on each one.`}
       />
       <HolidayCalendar

@@ -47,6 +47,48 @@ export function AdminHolidayManager({
     }
   }
 
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editType, setEditType] = useState<"fixed" | "floating">("fixed");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  function startEdit(holiday: HolidayModel) {
+    setError(null);
+    setEditingId(holiday.id);
+    setEditName(holiday.name);
+    setEditDate(new Date(holiday.holidayDate).toISOString().slice(0, 10));
+    setEditType(holiday.holidayType as "fixed" | "floating");
+  }
+
+  async function saveEdit(holiday: HolidayModel) {
+    if (
+      holiday.holidayType === "floating" &&
+      editType === "fixed" &&
+      !window.confirm(`Make ${holiday.name} a fixed holiday? Pending and approved floating requests for it will be cancelled, since everyone gets the day off.`)
+    ) {
+      return;
+    }
+    setError(null);
+    setSavingEdit(true);
+    try {
+      const response = await fetch(`/api/admin/holidays/${holiday.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: editName, holidayDate: editDate, holidayType: editType }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setError(data.error ?? "Could not save the holiday.");
+        return;
+      }
+      setEditingId(null);
+      router.refresh();
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
   async function handleDelete(holiday: HolidayModel) {
     if (!window.confirm(`Delete ${holiday.name}? Anyone who chose it loses that selection.`)) return;
     await fetch(`/api/admin/holidays/${holiday.id}`, { method: "DELETE" });
@@ -140,7 +182,53 @@ export function AdminHolidayManager({
               </tr>
             </thead>
             <tbody>
-              {holidays.map((holiday) => (
+              {holidays.map((holiday) =>
+                editingId === holiday.id ? (
+                  <tr key={holiday.id}>
+                    <td>
+                      <input
+                        type="date"
+                        value={editDate}
+                        min={`${year}-01-01`}
+                        max={`${year}-12-31`}
+                        onChange={(e) => setEditDate(e.target.value)}
+                        className="ef-input"
+                        aria-label="Holiday date"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        className="ef-input"
+                        aria-label="Holiday name"
+                      />
+                    </td>
+                    <td>
+                      <select
+                        value={editType}
+                        onChange={(e) => setEditType(e.target.value as "fixed" | "floating")}
+                        className="ef-input"
+                        aria-label="Holiday type"
+                      >
+                        <option value="fixed">Fixed</option>
+                        <option value="floating">Floating</option>
+                      </select>
+                    </td>
+                    <td className="whitespace-nowrap text-right">
+                      <button onClick={() => setEditingId(null)} className="ef-btn ef-btn-text ef-btn-sm">
+                        Cancel
+                      </button>
+                      <button
+                        onClick={() => saveEdit(holiday)}
+                        disabled={savingEdit || !editName.trim() || !editDate}
+                        className="ef-btn ef-btn-primary ef-btn-sm"
+                      >
+                        {savingEdit ? "Saving..." : "Save"}
+                      </button>
+                    </td>
+                  </tr>
+                ) : (
                 <tr key={holiday.id}>
                   <td className="whitespace-nowrap">{formatDate(holiday.holidayDate)}</td>
                   <td className="font-medium">{holiday.name}</td>
@@ -149,13 +237,17 @@ export function AdminHolidayManager({
                       {holiday.holidayType}
                     </span>
                   </td>
-                  <td className="text-right">
+                  <td className="whitespace-nowrap text-right">
+                    <button onClick={() => startEdit(holiday)} className="ef-btn ef-btn-text ef-btn-sm">
+                      Edit
+                    </button>
                     <button onClick={() => handleDelete(holiday)} className="ef-btn ef-btn-text ef-btn-sm" style={{ color: "var(--danger)" }}>
                       Delete
                     </button>
                   </td>
                 </tr>
-              ))}
+                )
+              )}
             </tbody>
           </table>
         )}
