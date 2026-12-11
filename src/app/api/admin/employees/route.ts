@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
+import { canManagePeople } from "@/lib/roles";
 import { createEmployee } from "@/lib/employees";
 
 const createSchema = z.object({
@@ -16,7 +17,7 @@ const createSchema = z.object({
 
 export async function POST(request: Request) {
   const session = await getSession();
-  if (!session || session.role !== "admin") {
+  if (!session || !canManagePeople(session.role)) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
@@ -24,6 +25,10 @@ export async function POST(request: Request) {
   const parsed = createSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Check the form and try again" }, { status: 400 });
+  }
+
+  if (session.role !== "admin" && parsed.data.role === "admin") {
+    return NextResponse.json({ error: "Only an admin can create admin accounts" }, { status: 403 });
   }
 
   const result = await createEmployee({

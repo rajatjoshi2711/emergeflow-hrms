@@ -11,11 +11,14 @@ export function AdminEmployeeAssignment({
   employees,
   admins,
   currentUserId,
+  viewerIsAdmin,
 }: {
   /** Everyone, admins included - gender applies to all of them. */
   employees: EmployeeModel[];
   admins: EmployeeModel[];
   currentUserId: string;
+  /** HR can manage people too, but not admin accounts. */
+  viewerIsAdmin: boolean;
 }) {
   const router = useRouter();
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -76,6 +79,7 @@ export function AdminEmployeeAssignment({
         employee={editing}
         admins={admins}
         currentUserId={currentUserId}
+        viewerIsAdmin={viewerIsAdmin}
         onClose={() => setEditing(null)}
       />
     )}
@@ -143,6 +147,7 @@ export function AdminEmployeeAssignment({
               )}
             </td>
             <td className="whitespace-nowrap text-right">
+              {(viewerIsAdmin || employee.role !== "admin") && (
               <button
                 onClick={() => setEditing(employee)}
                 className="ef-btn ef-btn-text ef-btn-sm"
@@ -150,7 +155,8 @@ export function AdminEmployeeAssignment({
               >
                 Edit
               </button>
-              {employee.id !== currentUserId && (
+              )}
+              {employee.id !== currentUserId && (viewerIsAdmin || employee.role !== "admin") && (
                 <button
                   onClick={() => remove(employee)}
                   disabled={savingId === employee.id}

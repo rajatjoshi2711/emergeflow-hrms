@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
+import { canManagePeople } from "@/lib/roles";
 import { prisma } from "@/lib/db";
 
 const policySchema = z.object({
@@ -10,7 +11,7 @@ const policySchema = z.object({
 
 export async function PUT(request: Request) {
   const session = await getSession();
-  if (!session || session.role !== "admin") {
+  if (!session || !canManagePeople(session.role)) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 

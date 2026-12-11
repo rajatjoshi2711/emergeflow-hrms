@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
+import { canManagePeople } from "@/lib/roles";
 import { prisma } from "@/lib/db";
 import { creditMenstrualWfh } from "@/lib/accrual";
 
@@ -9,7 +10,7 @@ const genderSchema = z.object({ gender: z.enum(["female", "male"]) });
 /** Records gender for someone onboarded before it was collected, or corrects it. */
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getSession();
-  if (!session || session.role !== "admin") {
+  if (!session || !canManagePeople(session.role)) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 

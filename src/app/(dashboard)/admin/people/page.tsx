@@ -31,10 +31,12 @@ export default async function PeoplePage() {
       )}
       <div className="flex flex-col gap-6">
         <Panel title="Add someone">
-          <AdminEmployeeCreate admins={admins} />
+          <AdminEmployeeCreate admins={admins} canCreateAdmin={session?.role === "admin"} />
         </Panel>
         <Panel title="Directory" flush>
-          <AdminEmployeeAssignment employees={people} admins={admins} currentUserId={session?.employeeId ?? ""} />
+          <AdminEmployeeAssignment employees={people} admins={admins} currentUserId={session?.employeeId ?? ""}
+            viewerIsAdmin={session?.role === "admin"}
+          />
         </Panel>
       </div>
     </>

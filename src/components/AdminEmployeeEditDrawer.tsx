@@ -13,11 +13,13 @@ export function AdminEmployeeEditDrawer({
   employee,
   admins,
   currentUserId,
+  viewerIsAdmin,
   onClose,
 }: {
   employee: EmployeeModel;
   admins: EmployeeModel[];
   currentUserId: string;
+  viewerIsAdmin: boolean;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -114,7 +116,7 @@ export function AdminEmployeeEditDrawer({
             >
               <option value="employee">Employee</option>
               <option value="hr">HR</option>
-              <option value="admin">Admin</option>
+              {viewerIsAdmin && <option value="admin">Admin</option>}
             </select>
             {isSelf && <span className="ef-caption">You can&apos;t change your own role.</span>}
           </label>

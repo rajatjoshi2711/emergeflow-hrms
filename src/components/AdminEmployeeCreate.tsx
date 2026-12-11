@@ -10,7 +10,7 @@ type Created = { name: string; email: string; employeeCode: string; role: string
 // router.refresh(). It lives only in memory, so a full page reload clears it.
 let lastCreated: Created | null = null;
 
-export function AdminEmployeeCreate({ admins }: { admins: EmployeeModel[] }) {
+export function AdminEmployeeCreate({ admins, canCreateAdmin }: { admins: EmployeeModel[]; canCreateAdmin: boolean }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -137,7 +137,7 @@ export function AdminEmployeeCreate({ admins }: { admins: EmployeeModel[] }) {
             <select value={role} onChange={(e) => setRole(e.target.value as typeof role)} className="ef-input">
               <option value="employee">Employee</option>
               <option value="hr">HR</option>
-              <option value="admin">Admin</option>
+              {canCreateAdmin && <option value="admin">Admin</option>}
             </select>
           </label>
           <label className="ef-label">

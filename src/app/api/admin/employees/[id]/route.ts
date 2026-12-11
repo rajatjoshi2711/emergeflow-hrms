@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
+import { canManagePeople } from "@/lib/roles";
 import { prisma } from "@/lib/db";
 
 /**
@@ -11,7 +12,7 @@ import { prisma } from "@/lib/db";
  */
 export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getSession();
-  if (!session || session.role !== "admin") {
+  if (!session || !canManagePeople(session.role)) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
@@ -23,6 +24,9 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
   const employee = await prisma.employee.findUnique({ where: { id } });
   if (!employee) {
     return NextResponse.json({ error: "Employee not found" }, { status: 404 });
+  }
+  if (session.role !== "admin" && employee.role === "admin") {
+    return NextResponse.json({ error: "Only an admin can delete an admin account" }, { status: 403 });
   }
 
   if (employee.role === "admin") {
@@ -75,7 +79,7 @@ const editSchema = z.object({
 /** Edits a person's employee ID, role, employment type and approving admin. */
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getSession();
-  if (!session || session.role !== "admin") {
+  if (!session || !canManagePeople(session.role)) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
@@ -89,6 +93,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const employee = await prisma.employee.findUnique({ where: { id } });
   if (!employee || employee.status !== "active") {
     return NextResponse.json({ error: "Employee not found" }, { status: 404 });
+  }
+  if (session.role !== "admin" && (employee.role === "admin" || role === "admin")) {
+    return NextResponse.json({ error: "Only an admin can edit admin accounts or make someone an admin" }, { status: 403 });
   }
 
   if (id === session.employeeId && role !== employee.role) {

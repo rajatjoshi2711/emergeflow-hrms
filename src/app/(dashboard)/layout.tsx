@@ -40,7 +40,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (session.role === "hr") {
     groups.push({
       label: "HR",
-      items: [{ href: "/hr", label: "Attendance today", icon: "attendance" }],
+      items: [
+        { href: "/hr", label: "Attendance today", icon: "attendance" },
+        { href: "/admin/people", label: "People", icon: "people" },
+        { href: "/admin/holidays", label: "Holiday calendar", icon: "holidayAdmin" },
+      ],
     });
   }
 

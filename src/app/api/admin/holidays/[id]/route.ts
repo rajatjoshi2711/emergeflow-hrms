@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { canManagePeople } from "@/lib/roles";
 import { prisma } from "@/lib/db";
 
 export async function DELETE(
@@ -7,7 +8,7 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   const session = await getSession();
-  if (!session || session.role !== "admin") {
+  if (!session || !canManagePeople(session.role)) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
