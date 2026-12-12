@@ -62,6 +62,8 @@ model Employee {
   wfhBalances               WfhBalance[]
   floatingHolidaySelections FloatingHolidaySelection[] @relation("FloatingRequester")
   floatingHolidaysApproved  FloatingHolidaySelection[] @relation("FloatingApprover")
+  reimbursementClaims       ReimbursementClaim[]       @relation("ClaimOwner")
+  reimbursementsSettled     ReimbursementClaim[]       @relation("ClaimSettledBy")
 
   @@map("employees")
 }
@@ -280,4 +282,45 @@ model FloatingHolidaySelection {
 
   @@id([employeeId, holidayId])
   @@map("floating_holiday_selections")
+}
+
+enum ClaimStatus {
+  submitted
+  settled
+}
+
+/** An expense someone paid for and wants back. Settled by hand on the 15th or month end. */
+model ReimbursementClaim {
+  id                      String      @id @default(uuid())
+  employeeId              String      @map("employee_id")
+  employee                Employee    @relation("ClaimOwner", fields: [employeeId], references: [id])
+  expenseDate             DateTime    @map("expense_date") @db.Date
+  amount                  Decimal     @db.Decimal(10, 2)
+  details                 String
+  // True when the paper receipt went to accounts instead of an uploaded proof.
+  physicalReceipt         Boolean     @default(false) @map("physical_receipt")
+  status                  ClaimStatus @default(submitted)
+  estimatedSettlementDate DateTime    @map("estimated_settlement_date") @db.Date
+  submittedAt             DateTime    @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  settledAt               DateTime?   @map("settled_at") @db.Timestamptz(3)
+  settledById             String?     @map("settled_by")
+  settledBy               Employee?   @relation("ClaimSettledBy", fields: [settledById], references: [id])
+
+  proof ReimbursementProof?
+
+  @@index([employeeId, submittedAt])
+  @@index([status])
+  @@map("reimbursement_claims")
+}
+
+/** The uploaded proof of purchase, kept apart so listing claims never loads file bytes. */
+model ReimbursementProof {
+  claimId  String             @id @map("claim_id")
+  claim    ReimbursementClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  fileName String             @map("file_name")
+  mimeType String             @map("mime_type")
+  sizeBytes Int               @map("size_bytes")
+  data     Bytes
+
+  @@map("reimbursement_proofs")
 }

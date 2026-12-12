@@ -10,6 +10,8 @@ import {
   CalendarDays,
   CalendarRange,
   ClipboardCheck,
+  Receipt,
+  WalletCards,
   House,
   LayoutDashboard,
   LogOut,
@@ -33,6 +35,8 @@ const ICONS = {
   wfh: House,
   holidays: CalendarCheck,
   account: UserCog,
+  reimbursements: Receipt,
+  reimbursementAdmin: WalletCards,
 } satisfies Record<string, LucideIcon>;
 
 export type NavIcon = keyof typeof ICONS;

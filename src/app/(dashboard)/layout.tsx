@@ -10,6 +10,7 @@ const MY_WORKSPACE: NavGroup = {
     { href: "/employee/leave", label: "Leave", icon: "leave" },
     { href: "/employee/wfh", label: "Work from home", icon: "wfh" },
     { href: "/employee/holidays", label: "Holidays", icon: "holidays" },
+    { href: "/employee/reimbursements", label: "Reimbursements", icon: "reimbursements" },
   ],
 };
 
@@ -21,10 +22,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   if (session.role === "admin") {
     const assignedToMe = { status: "pending" as const, employee: { assignedAdminId: session.employeeId } };
-    const [pendingLeave, pendingWfh, pendingFloating] = await Promise.all([
+    const [pendingLeave, pendingWfh, pendingFloating, liveClaims] = await Promise.all([
       prisma.leaveRequest.count({ where: assignedToMe }),
       prisma.wfhRequest.count({ where: assignedToMe }),
       prisma.floatingHolidaySelection.count({ where: assignedToMe }),
+      prisma.reimbursementClaim.count({ where: { status: "submitted" } }),
     ]);
 
     groups.push({
@@ -34,6 +36,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         { href: "/admin/attendance", label: "Attendance today", icon: "attendance" },
         { href: "/admin/people", label: "People", icon: "people" },
         { href: "/admin/holidays", label: "Holiday calendar", icon: "holidayAdmin" },
+        { href: "/admin/reimbursements", label: "Reimbursements", icon: "reimbursementAdmin", count: liveClaims },
       ],
     });
   }

@@ -1,0 +1,42 @@
+import { prisma } from "@/lib/db";
+import { formatAmount } from "@/lib/format";
+import { PageHeader, Panel } from "@/components/shell/PageHeader";
+import { AdminReimbursementDashboard } from "@/components/AdminReimbursementDashboard";
+
+export default async function AdminReimbursementsPage() {
+  const include = {
+    employee: { select: { name: true, employeeCode: true } },
+    settledBy: { select: { name: true } },
+    proof: { select: { fileName: true } },
+  };
+  const [live, past] = await Promise.all([
+    prisma.reimbursementClaim.findMany({
+      where: { status: "submitted" },
+      include,
+      orderBy: [{ estimatedSettlementDate: "asc" }, { submittedAt: "asc" }],
+    }),
+    prisma.reimbursementClaim.findMany({
+      where: { status: "settled" },
+      include,
+      orderBy: { settledAt: "desc" },
+      take: 200,
+    }),
+  ]);
+  const liveTotal = live.reduce((sum, c) => sum + Number(c.amount), 0);
+
+  return (
+    <>
+      <PageHeader
+        title="Reimbursements"
+        description={
+          live.length === 0
+            ? "No claims waiting to be settled."
+            : `${live.length} claim${live.length === 1 ? "" : "s"} waiting, ${formatAmount(liveTotal)} in total.`
+        }
+      />
+      <Panel title="All claims" flush>
+        <AdminReimbursementDashboard live={live} past={past} />
+      </Panel>
+    </>
+  );
+}

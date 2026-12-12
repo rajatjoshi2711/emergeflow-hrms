@@ -1,0 +1,117 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { formatAmount, formatDate } from "@/lib/format";
+import { ProofCell, StatusCell, type ClaimRow } from "@/components/ReimbursementList";
+
+/** Every claim in the company: live ones to settle, and past settled ones. */
+export function AdminReimbursementDashboard({ live, past }: { live: ClaimRow[]; past: ClaimRow[] }) {
+  const router = useRouter();
+  const [tab, setTab] = useState<"live" | "past">("live");
+  const [actingId, setActingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function settle(claim: ClaimRow) {
+    const who = claim.employee ? `${claim.employee.name}'s` : "this";
+    if (!window.confirm(`Mark ${who} claim of ${formatAmount(claim.amount)} as settled? Only do this once it has been paid.`)) {
+      return;
+    }
+    setActingId(claim.id);
+    setError(null);
+    try {
+      const response = await fetch(`/api/reimbursements/${claim.id}/settle`, { method: "POST" });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setError(data.error ?? "Could not settle the claim.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setActingId(null);
+    }
+  }
+
+  const rows = tab === "live" ? live : past;
+
+  return (
+    <div>
+      <div className="flex gap-2 border-b px-5 pt-4" style={{ borderColor: "var(--border)" }} role="tablist">
+        {(["live", "past"] as const).map((key) => (
+          <button
+            key={key}
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+            className="ef-small -mb-px border-b-2 px-3 pb-3 font-semibold"
+            style={{
+              borderColor: tab === key ? "var(--blue-500)" : "transparent",
+              color: tab === key ? "var(--blue-500)" : "var(--text-secondary)",
+            }}
+          >
+            {key === "live" ? `Live (${live.length})` : `Settled (${past.length})`}
+          </button>
+        ))}
+      </div>
+
+      {error && (
+        <p className="ef-small px-5 pt-4" style={{ color: "var(--danger)" }} role="alert">
+          {error}
+        </p>
+      )}
+
+      {rows.length === 0 ? (
+        <p className="ef-empty">{tab === "live" ? "No claims waiting to be settled." : "No settled claims yet."}</p>
+      ) : (
+        <table className="ef-table">
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Expense date</th>
+              <th>Amount</th>
+              <th>Details</th>
+              <th>Proof</th>
+              <th>Submitted</th>
+              <th>Status</th>
+              {tab === "live" && <th aria-label="Actions" />}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((claim) => (
+              <tr key={claim.id}>
+                <td>
+                  <div className="font-medium">{claim.employee?.name}</div>
+                  <div className="ef-caption">{claim.employee?.employeeCode}</div>
+                </td>
+                <td className="whitespace-nowrap">{formatDate(claim.expenseDate)}</td>
+                <td className="whitespace-nowrap font-medium">{formatAmount(claim.amount)}</td>
+                <td className="max-w-[240px] truncate" title={claim.details}>
+                  {claim.details}
+                </td>
+                <td className="whitespace-nowrap">
+                  <ProofCell claim={claim} />
+                </td>
+                <td className="ef-caption whitespace-nowrap">{formatDate(claim.submittedAt)}</td>
+                <td className="whitespace-nowrap">
+                  <StatusCell claim={claim} />
+                  {claim.settledBy && <div className="ef-caption">by {claim.settledBy.name}</div>}
+                </td>
+                {tab === "live" && (
+                  <td className="text-right">
+                    <button
+                      onClick={() => settle(claim)}
+                      disabled={actingId === claim.id}
+                      className="ef-btn ef-btn-primary ef-btn-sm"
+                    >
+                      {actingId === claim.id ? "Saving..." : "Settle"}
+                    </button>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}

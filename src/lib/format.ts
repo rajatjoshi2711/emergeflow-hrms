@@ -34,3 +34,10 @@ export function formatDateRange(days: DayLike[]): string {
 export function dayCount(days: DayLike[]): number {
   return days.reduce((sum, day) => sum + (day.dayPart === "full" ? 1 : 0.5), 0);
 }
+
+/** Money in Indian rupees, for example ₹1,250.50. */
+export function formatAmount(amount: number | string | { toString(): string }): string {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2 }).format(
+    Number(amount.toString())
+  );
+}

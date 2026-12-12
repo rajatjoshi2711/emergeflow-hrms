@@ -6,7 +6,8 @@ import { prisma } from "@/lib/db";
 
 /**
  * Permanently deletes a user and everything that belongs to them: the account (email
- * included), leave and WFH requests, ledgers, balances and floating holiday picks.
+ * included), leave and WFH requests, ledgers, balances, floating holiday picks and
+ * reimbursement claims with their proofs.
  * Records of other people that merely point at them (an approver on a past request, the
  * author of a ledger adjustment) are kept, with that link cleared.
  */
@@ -65,6 +66,8 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
     prisma.leaveBalance.deleteMany({ where: { employeeId: id } }),
     prisma.wfhBalance.deleteMany({ where: { employeeId: id } }),
     prisma.floatingHolidaySelection.deleteMany({ where: { employeeId: id } }),
+    prisma.reimbursementClaim.updateMany({ where: { settledById: id, employeeId: { not: id } }, data: { settledById: null } }),
+    prisma.reimbursementClaim.deleteMany({ where: { employeeId: id } }),
     prisma.employee.delete({ where: { id } }),
   ]);
 
