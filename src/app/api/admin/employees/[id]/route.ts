@@ -66,7 +66,7 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
     prisma.leaveBalance.deleteMany({ where: { employeeId: id } }),
     prisma.wfhBalance.deleteMany({ where: { employeeId: id } }),
     prisma.floatingHolidaySelection.deleteMany({ where: { employeeId: id } }),
-    prisma.reimbursementClaim.updateMany({ where: { settledById: id, employeeId: { not: id } }, data: { settledById: null } }),
+    prisma.reimbursementClaim.updateMany({ where: { decidedById: id, employeeId: { not: id } }, data: { decidedById: null } }),
     prisma.reimbursementClaim.deleteMany({ where: { employeeId: id } }),
     prisma.employee.delete({ where: { id } }),
   ]);

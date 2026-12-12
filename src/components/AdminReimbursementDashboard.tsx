@@ -32,6 +32,33 @@ export function AdminReimbursementDashboard({ live, past }: { live: ClaimRow[]; 
     }
   }
 
+  async function reject(claim: ClaimRow) {
+    const who = claim.employee ? `${claim.employee.name}'s` : "this";
+    const reason = window.prompt(`Reject ${who} claim of ${formatAmount(claim.amount)}? Give a reason; the employee will see it.`);
+    if (reason === null) return;
+    if (!reason.trim()) {
+      setError("A reason is needed to reject a claim.");
+      return;
+    }
+    setActingId(claim.id);
+    setError(null);
+    try {
+      const response = await fetch(`/api/reimbursements/${claim.id}/reject`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setError(data.error ?? "Could not reject the claim.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setActingId(null);
+    }
+  }
+
   const rows = tab === "live" ? live : past;
 
   return (
@@ -49,7 +76,7 @@ export function AdminReimbursementDashboard({ live, past }: { live: ClaimRow[]; 
               color: tab === key ? "var(--blue-500)" : "var(--text-secondary)",
             }}
           >
-            {key === "live" ? `Live (${live.length})` : `Settled (${past.length})`}
+            {key === "live" ? `Live (${live.length})` : `Past (${past.length})`}
           </button>
         ))}
       </div>
@@ -61,7 +88,7 @@ export function AdminReimbursementDashboard({ live, past }: { live: ClaimRow[]; 
       )}
 
       {rows.length === 0 ? (
-        <p className="ef-empty">{tab === "live" ? "No claims waiting to be settled." : "No settled claims yet."}</p>
+        <p className="ef-empty">{tab === "live" ? "No claims waiting to be settled." : "No settled or rejected claims yet."}</p>
       ) : (
         <table className="ef-table">
           <thead>
@@ -94,10 +121,17 @@ export function AdminReimbursementDashboard({ live, past }: { live: ClaimRow[]; 
                 <td className="ef-caption whitespace-nowrap">{formatDate(claim.submittedAt)}</td>
                 <td className="whitespace-nowrap">
                   <StatusCell claim={claim} />
-                  {claim.settledBy && <div className="ef-caption">by {claim.settledBy.name}</div>}
+                  {claim.decidedBy && <div className="ef-caption">by {claim.decidedBy.name}</div>}
                 </td>
                 {tab === "live" && (
-                  <td className="text-right">
+                  <td className="whitespace-nowrap text-right">
+                    <button
+                      onClick={() => reject(claim)}
+                      disabled={actingId === claim.id}
+                      className="ef-btn ef-btn-secondary ef-btn-sm mr-2"
+                    >
+                      Reject
+                    </button>
                     <button
                       onClick={() => settle(claim)}
                       disabled={actingId === claim.id}

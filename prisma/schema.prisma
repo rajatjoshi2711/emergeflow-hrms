@@ -287,6 +287,7 @@ model FloatingHolidaySelection {
 enum ClaimStatus {
   submitted
   settled
+  rejected
 }
 
 /** An expense someone paid for and wants back. Settled by hand on the 15th or month end. */
@@ -302,9 +303,11 @@ model ReimbursementClaim {
   status                  ClaimStatus @default(submitted)
   estimatedSettlementDate DateTime    @map("estimated_settlement_date") @db.Date
   submittedAt             DateTime    @default(now()) @map("submitted_at") @db.Timestamptz(3)
-  settledAt               DateTime?   @map("settled_at") @db.Timestamptz(3)
-  settledById             String?     @map("settled_by")
-  settledBy               Employee?   @relation("ClaimSettledBy", fields: [settledById], references: [id])
+  // When and by whom the claim was settled or rejected. The columns keep their original names.
+  decidedAt               DateTime?   @map("settled_at") @db.Timestamptz(3)
+  decidedById             String?     @map("settled_by")
+  decidedBy               Employee?   @relation("ClaimSettledBy", fields: [decidedById], references: [id])
+  rejectionReason         String?     @map("rejection_reason")
 
   proof ReimbursementProof?
 

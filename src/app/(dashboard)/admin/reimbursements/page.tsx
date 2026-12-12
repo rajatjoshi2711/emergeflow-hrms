@@ -6,7 +6,7 @@ import { AdminReimbursementDashboard } from "@/components/AdminReimbursementDash
 export default async function AdminReimbursementsPage() {
   const include = {
     employee: { select: { name: true, employeeCode: true } },
-    settledBy: { select: { name: true } },
+    decidedBy: { select: { name: true } },
     proof: { select: { fileName: true } },
   };
   const [live, past] = await Promise.all([
@@ -16,9 +16,9 @@ export default async function AdminReimbursementsPage() {
       orderBy: [{ estimatedSettlementDate: "asc" }, { submittedAt: "asc" }],
     }),
     prisma.reimbursementClaim.findMany({
-      where: { status: "settled" },
+      where: { status: { in: ["settled", "rejected"] } },
       include,
-      orderBy: { settledAt: "desc" },
+      orderBy: { decidedAt: "desc" },
       take: 200,
     }),
   ]);

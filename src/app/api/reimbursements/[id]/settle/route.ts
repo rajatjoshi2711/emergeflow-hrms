@@ -12,7 +12,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   const { id } = await context.params;
   const result = await prisma.reimbursementClaim.updateMany({
     where: { id, status: "submitted" },
-    data: { status: "settled", settledAt: new Date(), settledById: session.employeeId },
+    data: { status: "settled", decidedAt: new Date(), decidedById: session.employeeId },
   });
   if (result.count === 0) {
     return NextResponse.json({ error: "Claim not found or already settled" }, { status: 400 });

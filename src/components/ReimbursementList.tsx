@@ -9,10 +9,11 @@ export type ClaimRow = {
   status: string;
   estimatedSettlementDate: Date;
   submittedAt: Date;
-  settledAt: Date | null;
+  decidedAt: Date | null;
+  rejectionReason?: string | null;
   proof: { fileName: string } | null;
   employee?: { name: string; employeeCode: string };
-  settledBy?: { name: string } | null;
+  decidedBy?: { name: string } | null;
 };
 
 export function ProofCell({ claim }: { claim: ClaimRow }) {
@@ -27,10 +28,19 @@ export function ProofCell({ claim }: { claim: ClaimRow }) {
 }
 
 export function StatusCell({ claim }: { claim: ClaimRow }) {
+  if (claim.status === "rejected") {
+    return (
+      <div className="max-w-[260px] whitespace-normal">
+        <span className="ef-badge ef-badge-danger">Rejected</span>
+        {claim.decidedAt && <div className="ef-caption mt-1">{formatDate(claim.decidedAt)}</div>}
+        {claim.rejectionReason && <div className="ef-caption mt-1">Reason: {claim.rejectionReason}</div>}
+      </div>
+    );
+  }
   return claim.status === "settled" ? (
     <div>
       <span className="ef-badge ef-badge-success">Settled</span>
-      {claim.settledAt && <div className="ef-caption mt-1">{formatDate(claim.settledAt)}</div>}
+      {claim.decidedAt && <div className="ef-caption mt-1">{formatDate(claim.decidedAt)}</div>}
     </div>
   ) : (
     <div>
