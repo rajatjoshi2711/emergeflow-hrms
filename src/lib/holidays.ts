@@ -57,6 +57,21 @@ export async function selectFloatingHoliday(
     return { ok: false, status: 400, error: "Already requested" };
   }
 
+  // The day can't already be covered by a pending or approved leave request.
+  const leaveOnDay = await prisma.leaveRequestDay.count({
+    where: {
+      leaveDate: holiday.holidayDate,
+      leaveRequest: { employeeId, status: { in: ["pending", "approved"] } },
+    },
+  });
+  if (leaveOnDay > 0) {
+    return {
+      ok: false,
+      status: 409,
+      error: "You already have leave applied on that day. Cancel the leave first if you want the floating holiday instead.",
+    };
+  }
+
   const policy = await getHolidayPolicy(year);
   const cap = policy?.maxFloatingHolidaysPerEmp ?? 0;
   const currentCount = await prisma.floatingHolidaySelection.count({

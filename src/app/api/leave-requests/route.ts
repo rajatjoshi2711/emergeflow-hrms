@@ -105,6 +105,26 @@ export async function POST(request: Request) {
     );
   }
 
+  // A floating holiday already requested or approved for a day also holds that day.
+  const floatingTaken = await prisma.floatingHolidaySelection.findMany({
+    where: {
+      employeeId: session.employeeId,
+      status: { in: ["pending", "approved"] },
+      holiday: { holidayDate: { in: dates } },
+    },
+    include: { holiday: true },
+  });
+  if (floatingTaken.length > 0) {
+    return NextResponse.json(
+      {
+        error: `You already have a floating holiday on ${floatingTaken
+          .map((f) => `${formatDate(f.holiday.holidayDate)} (${f.holiday.name})`)
+          .join(", ")}. Withdraw it first, or pick other dates.`,
+      },
+      { status: 409 }
+    );
+  }
+
   const today = startOfToday();
   const earliest = earliestLeaveDate(today);
   if (startDate.getTime() < earliest.getTime()) {
