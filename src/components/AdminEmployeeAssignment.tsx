@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import Link from "next/link";
 import type { EmployeeModel } from "@/generated/prisma/models/Employee";
 import { formatDate } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/roles";
@@ -147,6 +148,11 @@ export function AdminEmployeeAssignment({
               )}
             </td>
             <td className="whitespace-nowrap text-right">
+              {employee.id !== currentUserId && (viewerIsAdmin || employee.role !== "admin") && (
+                <Link href={`/admin/people/${employee.id}`} className="ef-btn ef-btn-text ef-btn-sm" aria-label={`View ${employee.name}'s profile`}>
+                  Profile
+                </Link>
+              )}
               {(viewerIsAdmin || employee.role !== "admin") && (
               <button
                 onClick={() => setEditing(employee)}

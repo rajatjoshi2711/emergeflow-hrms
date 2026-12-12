@@ -12,12 +12,16 @@ const MY_WORKSPACE: NavGroup = {
     { href: "/employee/holidays", label: "Holidays", icon: "holidays" },
     { href: "/employee/reimbursements", label: "Reimbursements", icon: "reimbursements" },
     { href: "/employee/policies", label: "Policies", icon: "policies" },
+    { href: "/employee/profile", label: "My profile", icon: "profile" },
   ],
 };
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
   if (!session) redirect("/login");
+  // New hires finish the onboarding form before anything else. The one-time password
+  // comes first: the proxy keeps them on Account until it is replaced.
+  if (!session.mustChangePassword && session.needsOnboarding) redirect("/onboarding");
 
   const groups: NavGroup[] = [];
 

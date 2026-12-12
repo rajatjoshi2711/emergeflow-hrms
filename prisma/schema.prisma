@@ -47,6 +47,17 @@ model Employee {
   // True while the person still has the one-time password an admin shared with them.
   mustChangePassword Boolean    @default(false) @map("must_change_password")
 
+  // Filled in by the person on first sign-in. Null onboardedAt means the form is still due.
+  phone            String?   @map("phone")
+  emergencyContact String?   @map("emergency_contact")
+  bloodGroup       String?   @map("blood_group")
+  permanentAddress String?   @map("permanent_address")
+  currentAddress   String?   @map("current_address")
+  onboardedAt      DateTime? @map("onboarded_at") @db.Timestamptz(3)
+  // Extra profile details the person can add or change at any time.
+  personalEmail    String?   @map("personal_email")
+  dateOfBirth      DateTime? @map("date_of_birth") @db.Date
+
   assignedAdminId String?    @map("assigned_admin_id")
   assignedAdmin   Employee?  @relation("AdminAssignment", fields: [assignedAdminId], references: [id])
   assignees       Employee[] @relation("AdminAssignment")
@@ -64,6 +75,7 @@ model Employee {
   floatingHolidaysApproved  FloatingHolidaySelection[] @relation("FloatingApprover")
   reimbursementClaims       ReimbursementClaim[]       @relation("ClaimOwner")
   reimbursementsSettled     ReimbursementClaim[]       @relation("ClaimSettledBy")
+  profileFiles              ProfileFile[]
 
   @@map("employees")
 }
@@ -343,4 +355,34 @@ model PolicyDocument {
   uploadedAt     DateTime @default(now()) @map("uploaded_at") @db.Timestamptz(3)
 
   @@map("policy_documents")
+}
+
+enum ProfileFileKind {
+  photo
+  resume
+  document
+  certification
+}
+
+/**
+ * Files on a person's profile. Only the person, HR and admins can open them.
+ * photo: one at a time, replaced on upload. resume: every version kept, newest is current.
+ * document: one per docType and never replaced. certification: as many as they like, each titled.
+ */
+model ProfileFile {
+  id         String          @id @default(uuid())
+  employeeId String          @map("employee_id")
+  employee   Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  kind       ProfileFileKind
+  docType    String?         @map("doc_type")
+  title      String?
+  fileName   String          @map("file_name")
+  mimeType   String          @map("mime_type")
+  sizeBytes  Int             @map("size_bytes")
+  data       Bytes
+  uploadedAt DateTime        @default(now()) @map("uploaded_at") @db.Timestamptz(3)
+
+  @@unique([employeeId, docType])
+  @@index([employeeId, kind])
+  @@map("profile_files")
 }

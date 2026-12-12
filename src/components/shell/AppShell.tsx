@@ -19,6 +19,7 @@ import {
   LogOut,
   Menu,
   UserCog,
+  UserRound,
   Users,
   UsersRound,
   X,
@@ -40,6 +41,7 @@ const ICONS = {
   account: UserCog,
   reimbursements: Receipt,
   policies: FileText,
+  profile: UserRound,
   reimbursementAdmin: WalletCards,
 } satisfies Record<string, LucideIcon>;
 
