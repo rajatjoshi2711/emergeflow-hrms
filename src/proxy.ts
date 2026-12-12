@@ -42,8 +42,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/account", request.url));
   }
 
-  // Everyone manages their own account, whatever their role.
-  if (pathname.startsWith("/account")) {
+  // Everyone manages their own account and fills in their own onboarding form.
+  if (pathname.startsWith("/account") || pathname.startsWith("/onboarding")) {
     return NextResponse.next();
   }
 
@@ -65,5 +65,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/hr/:path*", "/employee/:path*", "/account/:path*"],
+  matcher: ["/admin/:path*", "/hr/:path*", "/employee/:path*", "/account/:path*", "/onboarding/:path*"],
 };

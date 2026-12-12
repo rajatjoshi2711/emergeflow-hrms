@@ -21,6 +21,8 @@ export type SessionPayload = {
   name: string;
   /** Set while the person is still on an admin-issued one-time password. */
   mustChangePassword?: boolean;
+  /** Set by getSession from the database, never stored in the cookie. */
+  needsOnboarding?: boolean;
 };
 
 export async function createSessionToken(payload: SessionPayload): Promise<string> {
@@ -65,7 +67,7 @@ export async function getSession(): Promise<SessionPayload | null> {
   // A deleted (exited) account loses access immediately, even with a cookie still valid.
   const employee = await prisma.employee.findUnique({
     where: { id: session.employeeId },
-    select: { status: true, role: true, employeeCode: true, name: true, mustChangePassword: true },
+    select: { status: true, role: true, employeeCode: true, name: true, mustChangePassword: true, onboardedAt: true },
   });
   if (employee?.status !== "active") return null;
   // An admin reset the password after this session began: sign it out, so the person
@@ -78,6 +80,7 @@ export async function getSession(): Promise<SessionPayload | null> {
     employeeCode: employee.employeeCode,
     name: employee.name,
     mustChangePassword: employee.mustChangePassword,
+    needsOnboarding: employee.onboardedAt === null,
   };
 }
 
