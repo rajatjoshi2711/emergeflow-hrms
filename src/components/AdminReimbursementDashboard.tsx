@@ -59,11 +59,46 @@ export function AdminReimbursementDashboard({ live, past }: { live: ClaimRow[]; 
     }
   }
 
+  const [exported, setExported] = useState(false);
+
+  /** Copies every live claim to the clipboard as plain text. */
+  async function exportLive() {
+    setError(null);
+    const total = live.reduce((sum, c) => sum + Number(c.amount.toString()), 0);
+    const lines = [
+      `Live reimbursement claims: ${live.length}, total ${formatAmount(total)}`,
+      `Exported on ${formatDate(new Date())}`,
+      "",
+      ...live.flatMap((claim, index) => [
+        `${index + 1}. ${claim.employee?.name ?? ""} (${claim.employee?.employeeCode ?? ""})`,
+        `   Expense date: ${formatDate(claim.expenseDate)}`,
+        `   Amount: ${formatAmount(claim.amount)}`,
+        `   Details: ${claim.details.replace(/\s+/g, " ")}`,
+        `   Proof: ${
+          claim.proof
+            ? `${window.location.origin}/api/reimbursements/${claim.id}/proof`
+            : "Physical receipt submitted to accounts"
+        }`,
+        `   Submitted: ${formatDate(claim.submittedAt)}`,
+        `   Expected settlement: ${formatDate(claim.estimatedSettlementDate)}`,
+        "",
+      ]),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n").trimEnd());
+      setExported(true);
+      setTimeout(() => setExported(false), 4000);
+    } catch {
+      setError("Could not copy to the clipboard. Check your browser's clipboard permission.");
+    }
+  }
+
   const rows = tab === "live" ? live : past;
 
   return (
     <div>
-      <div className="flex gap-2 border-b px-5 pt-4" style={{ borderColor: "var(--border)" }} role="tablist">
+      <div className="flex items-end justify-between gap-2 border-b px-5 pt-4" style={{ borderColor: "var(--border)" }}>
+      <div className="flex gap-2" role="tablist">
         {(["live", "past"] as const).map((key) => (
           <button
             key={key}
@@ -79,6 +114,15 @@ export function AdminReimbursementDashboard({ live, past }: { live: ClaimRow[]; 
             {key === "live" ? `Live (${live.length})` : `Past (${past.length})`}
           </button>
         ))}
+      </div>
+        <button
+          onClick={exportLive}
+          disabled={live.length === 0}
+          className="ef-btn ef-btn-secondary ef-btn-sm mb-2"
+          title="Copy all live claims to the clipboard as plain text"
+        >
+          {exported ? `Copied ${live.length} claim${live.length === 1 ? "" : "s"}` : "Export live claims"}
+        </button>
       </div>
 
       {error && (
