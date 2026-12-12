@@ -34,6 +34,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       items: [
         { href: "/admin", label: "Approvals", icon: "approvals", count: pendingLeave + pendingWfh + pendingFloating },
         { href: "/admin/attendance", label: "Attendance today", icon: "attendance" },
+        { href: "/admin/team-calendar", label: "Team calendar", icon: "teamCalendar" },
         { href: "/admin/people", label: "People", icon: "people" },
         { href: "/admin/holidays", label: "Holiday calendar", icon: "holidayAdmin" },
         { href: "/admin/reimbursements", label: "Reimbursements", icon: "reimbursementAdmin", count: liveClaims },
@@ -46,6 +47,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       label: "HR",
       items: [
         { href: "/hr", label: "Attendance today", icon: "attendance" },
+        { href: "/admin/team-calendar", label: "Team calendar", icon: "teamCalendar" },
         { href: "/admin/people", label: "People", icon: "people" },
         { href: "/admin/holidays", label: "Holiday calendar", icon: "holidayAdmin" },
       ],
