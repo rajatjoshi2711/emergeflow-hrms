@@ -39,6 +39,12 @@ export function HolidayCalendar({
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
   async function toggle(holidayId: string, selected: boolean) {
+    const holiday = floatingHolidays.find((h) => h.id === holidayId);
+    const label = holiday ? `${holiday.name} on ${formatDate(holiday.holidayDate)}` : "this floating holiday";
+    const message = selected
+      ? `Withdraw ${label}? It frees up one of your floating holidays.`
+      : `Apply for ${label}? It goes to your approver, and counts towards your ${cap} floating holiday${cap === 1 ? "" : "s"} this year. You can withdraw it any time before the day.`;
+    if (!window.confirm(message)) return;
     setActingId(holidayId);
     setError(null);
     try {
@@ -101,6 +107,11 @@ export function HolidayCalendar({
             {error}
           </p>
         )}
+        {cap > 0 && activeCount >= cap && (
+          <p className="ef-small px-5 pt-4" style={{ color: "var(--text-secondary)" }}>
+            You have used all {cap} of your floating holidays this year. Withdraw one before its date to choose another.
+          </p>
+        )}
         {floatingHolidays.length === 0 ? (
           <p className="ef-empty">No floating holidays offered this year.</p>
         ) : (
@@ -120,6 +131,8 @@ export function HolidayCalendar({
                 const badge = status ? STATUS_BADGE[status] : undefined;
                 const holidayDate = new Date(holiday.holidayDate);
                 const passed = holidayDate.getTime() < today.getTime();
+                // Withdrawal is only allowed before the holiday date itself.
+                const canWithdraw = holidayDate.getTime() > today.getTime();
                 const tooSoon = !hasFloatingNotice(holidayDate, today);
                 return (
                   <tr key={holiday.id}>
@@ -131,7 +144,7 @@ export function HolidayCalendar({
                     </td>
                     <td className="text-right">
                       {selected ? (
-                        !passed && (
+                        canWithdraw && (
                           <button
                             onClick={() => toggle(holiday.id, true)}
                             disabled={actingId === holiday.id}
@@ -144,6 +157,10 @@ export function HolidayCalendar({
                         <span className="ef-caption">
                           {passed ? "Passed" : `Needs ${FLOATING_MIN_NOTICE_DAYS} days' notice`}
                         </span>
+                      ) : activeCount >= cap ? (
+                        <button className="ef-btn ef-btn-sm ef-btn-primary" disabled title="You have used all your floating holidays">
+                          {status === "rejected" ? "Request again" : "Request"}
+                        </button>
                       ) : (
                         <button
                           onClick={() => toggle(holiday.id, false)}

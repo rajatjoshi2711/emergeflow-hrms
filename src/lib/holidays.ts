@@ -99,7 +99,7 @@ export async function selectFloatingHoliday(
   return { ok: true };
 }
 
-/** Withdraws a pending or approved floating holiday, as long as the day hasn't passed. */
+/** Withdraws a pending or approved floating holiday. Only possible before the holiday date. */
 export async function removeFloatingSelection(employeeId: string, holidayId: string): Promise<FloatingSelectionResult> {
   const existing = await prisma.floatingHolidaySelection.findUnique({
     where: { employeeId_holidayId: { employeeId, holidayId } },
@@ -108,8 +108,8 @@ export async function removeFloatingSelection(employeeId: string, holidayId: str
   if (!existing || (existing.status !== "pending" && existing.status !== "approved")) {
     return { ok: false, status: 404, error: "Request not found" };
   }
-  if (existing.holiday.holidayDate.getTime() < startOfTodayUtc().getTime()) {
-    return { ok: false, status: 400, error: "That holiday has already passed" };
+  if (existing.holiday.holidayDate.getTime() <= startOfTodayUtc().getTime()) {
+    return { ok: false, status: 400, error: "A floating holiday can only be withdrawn before its date" };
   }
 
   await prisma.floatingHolidaySelection.update({
