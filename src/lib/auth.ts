@@ -68,6 +68,9 @@ export async function getSession(): Promise<SessionPayload | null> {
     select: { status: true, role: true, employeeCode: true, name: true, mustChangePassword: true },
   });
   if (employee?.status !== "active") return null;
+  // An admin reset the password after this session began: sign it out, so the person
+  // has to sign in with the new one-time password.
+  if (employee.mustChangePassword && !session.mustChangePassword) return null;
   // Role and ID can be edited by an admin, so the database wins over the cookie.
   return {
     ...session,

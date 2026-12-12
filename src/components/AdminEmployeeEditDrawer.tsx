@@ -29,6 +29,35 @@ export function AdminEmployeeEditDrawer({
   const [assignedAdminId, setAssignedAdminId] = useState(employee.assignedAdminId ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [newPassword, setNewPassword] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  async function resetPassword() {
+    if (
+      !window.confirm(
+        `Reset the password for ${employee.name}? Their current password stops working and they get a new one-time password, which they must change when they sign in.`
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    setResetting(true);
+    try {
+      const response = await fetch(`/api/admin/employees/${employee.id}/reset-password`, { method: "POST" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.error ?? "Could not reset the password.");
+        return;
+      }
+      setNewPassword(data.password);
+      setCopied(false);
+    } catch {
+      setError("Could not reach the server. Try again.");
+    } finally {
+      setResetting(false);
+    }
+  }
 
   const isSelf = employee.id === currentUserId;
   const approvers = admins.filter((a) => a.id !== employee.id);
@@ -159,6 +188,51 @@ export function AdminEmployeeEditDrawer({
             </label>
           ) : (
             <p className="ef-caption">Admins don&apos;t need an approving admin.</p>
+          )}
+
+          {viewerIsAdmin && !isSelf && (
+            <div className="flex flex-col gap-2 border-t pt-4" style={{ borderColor: "var(--border)" }}>
+              <p className="ef-label">Password</p>
+              {newPassword ? (
+                <div
+                  className="rounded-[var(--radius-card)] border p-3"
+                  style={{ background: "var(--success-soft)", borderColor: "var(--green-200)" }}
+                  role="status"
+                >
+                  <p className="ef-caption mb-2">
+                    New one-time password. It is shown only until you close this panel. Share it with {employee.name};
+                    they will be asked to change it when they sign in.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <code
+                      className="rounded-[var(--radius-button)] border px-3 py-2 text-sm"
+                      style={{ background: "#fff", borderColor: "var(--border)", fontFamily: "var(--font-mono-token)" }}
+                    >
+                      {newPassword}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(newPassword);
+                        setCopied(true);
+                      }}
+                      className="ef-btn ef-btn-secondary ef-btn-sm"
+                    >
+                      {copied ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={resetPassword}
+                  disabled={resetting}
+                  className="ef-btn ef-btn-secondary self-start"
+                >
+                  {resetting ? "Resetting..." : "Reset password"}
+                </button>
+              )}
+            </div>
           )}
 
           {error && (
