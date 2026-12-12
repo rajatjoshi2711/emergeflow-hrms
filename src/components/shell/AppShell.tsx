@@ -11,6 +11,7 @@ import {
   CalendarRange,
   CalendarClock,
   ClipboardCheck,
+  FileText,
   Receipt,
   WalletCards,
   House,
@@ -38,6 +39,7 @@ const ICONS = {
   holidays: CalendarCheck,
   account: UserCog,
   reimbursements: Receipt,
+  policies: FileText,
   reimbursementAdmin: WalletCards,
 } satisfies Record<string, LucideIcon>;
 

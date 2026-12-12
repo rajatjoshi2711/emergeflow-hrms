@@ -327,3 +327,20 @@ model ReimbursementProof {
 
   @@map("reimbursement_proofs")
 }
+
+/**
+ * A company policy document everyone can read. HR and admins upload and delete them.
+ * The uploader's name is copied, not linked, so deleting a person never touches policies.
+ */
+model PolicyDocument {
+  id             String   @id @default(uuid())
+  title          String
+  fileName       String   @map("file_name")
+  mimeType       String   @map("mime_type")
+  sizeBytes      Int      @map("size_bytes")
+  data           Bytes
+  uploadedByName String   @map("uploaded_by_name")
+  uploadedAt     DateTime @default(now()) @map("uploaded_at") @db.Timestamptz(3)
+
+  @@map("policy_documents")
+}

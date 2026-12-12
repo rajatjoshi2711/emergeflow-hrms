@@ -11,6 +11,7 @@ const MY_WORKSPACE: NavGroup = {
     { href: "/employee/wfh", label: "Work from home", icon: "wfh" },
     { href: "/employee/holidays", label: "Holidays", icon: "holidays" },
     { href: "/employee/reimbursements", label: "Reimbursements", icon: "reimbursements" },
+    { href: "/employee/policies", label: "Policies", icon: "policies" },
   ],
 };
 
