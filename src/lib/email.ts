@@ -6,7 +6,29 @@
 const RESEND_BATCH_URL = "https://api.resend.com/emails/batch";
 const BATCH_LIMIT = 100; // Resend accepts at most 100 emails per batch call.
 
-export type NotificationEmail = { to: string; name: string; title: string; body: string; link: string };
+export type DetailRow = { label: string; value: string };
+export type NotificationEmail = {
+  to: string;
+  name: string;
+  title: string;
+  body: string;
+  link: string;
+  /** Optional facts shown as a two-column table under the body. */
+  details?: DetailRow[];
+};
+
+function renderDetails(rows: DetailRow[] | undefined): string {
+  if (!rows || rows.length === 0) return "";
+  const cells = rows
+    .map(
+      (row, i) => `<tr>
+            <td style="padding:9px 12px;font-size:13px;font-weight:600;color:#44546a;background:#f4f6f8;border-top:${i ? "1px solid #d2dae3" : "0"};width:46%;vertical-align:top;">${escapeHtml(row.label)}</td>
+            <td style="padding:9px 12px;font-size:14px;color:#111928;border-top:${i ? "1px solid #d2dae3" : "0"};vertical-align:top;">${escapeHtml(row.value)}</td>
+          </tr>`
+    )
+    .join("");
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #d2dae3;border-radius:10px;border-collapse:separate;overflow:hidden;margin:0 0 24px;">${cells}</table>`;
+}
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -31,6 +53,7 @@ function renderHtml(email: NotificationEmail): string {
           <p style="margin:0 0 6px;font-size:14px;color:#44546a;">Hi ${escapeHtml(email.name.split(" ")[0])},</p>
           <h1 style="margin:0 0 10px;font-size:20px;line-height:1.3;font-weight:700;color:#111928;">${escapeHtml(email.title)}</h1>
           <p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#2f3d52;">${escapeHtml(email.body)}</p>
+          ${renderDetails(email.details)}
           <a href="${url}" style="display:inline-block;background:#0d519b;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:11px 20px;border-radius:10px;">Open in HRMS</a>
         </td></tr>
         <tr><td style="padding:24px 28px 28px;font-size:12px;line-height:1.5;color:#8896a8;">
@@ -43,7 +66,8 @@ function renderHtml(email: NotificationEmail): string {
 }
 
 function renderText(email: NotificationEmail): string {
-  return `Hi ${email.name.split(" ")[0]},\n\n${email.title}\n\n${email.body}\n\nOpen in HRMS: ${appUrl(email.link)}\n`;
+  const details = (email.details ?? []).map((row) => `${row.label}: ${row.value}`).join("\n");
+  return `Hi ${email.name.split(" ")[0]},\n\n${email.title}\n\n${email.body}\n\n${details ? `${details}\n\n` : ""}Open in HRMS: ${appUrl(email.link)}\n`;
 }
 
 /** Sends the emails in batches. Never throws: a failed email must not fail the action behind it. */

@@ -1,14 +1,17 @@
 import { prisma } from "@/lib/db";
-import { sendNotificationEmails } from "@/lib/email";
-import { formatAmount, formatDate, formatDateRange, LEAVE_LABEL } from "@/lib/format";
+import { sendNotificationEmails, type DetailRow } from "@/lib/email";
+import { dayCount, formatAmount, formatDate, formatDateRange, LEAVE_LABEL } from "@/lib/format";
+import { getLeaveBalance, getWfhBalance } from "@/lib/leave";
 
 type Notice = { title: string; body: string; link: string };
+/** Email-only extras: the in-app notification stays short. */
+type EmailExtras = { details?: DetailRow[] };
 
 /**
  * Sends a notice to each recipient, in the app and by email. A failure here never undoes
  * or fails the action that triggered it: the request is already saved, so it is only logged.
  */
-async function send(recipientIds: (string | null | undefined)[], notice: Notice) {
+async function send(recipientIds: (string | null | undefined)[], notice: Notice, extras: EmailExtras = {}) {
   const ids = [...new Set(recipientIds.filter((id): id is string => Boolean(id)))];
   if (ids.length === 0) return;
   try {
@@ -21,7 +24,7 @@ async function send(recipientIds: (string | null | undefined)[], notice: Notice)
       where: { id: { in: ids }, status: "active" },
       select: { email: true, name: true },
     });
-    await sendNotificationEmails(people.map((p) => ({ to: p.email, name: p.name, ...notice })));
+    await sendNotificationEmails(people.map((p) => ({ to: p.email, name: p.name, ...notice, ...extras })));
   } catch (error) {
     console.error("Could not send notification emails", error);
   }
@@ -52,14 +55,47 @@ function leaveSummary(request: NonNullable<Awaited<ReturnType<typeof loadLeave>>
   return `${LEAVE_LABEL[request.leaveType.code]} leave, ${formatDateRange(request.days)}`;
 }
 
+function days(n: number): string {
+  return `${n} ${n === 1 ? "day" : "days"}`;
+}
+
 export async function notifyLeaveSubmitted(requestId: string) {
   const request = await loadLeave(requestId);
   if (!request || request.status !== "pending") return;
-  await send(await approversFor(request.employee), {
-    title: `${request.employee.name} requested leave`,
-    body: `${leaveSummary(request)}. Waiting for your approval.`,
-    link: "/admin",
-  });
+  const sorted = [...request.days].sort((a, b) => a.leaveDate.getTime() - b.leaveDate.getTime());
+  if (sorted.length === 0) return;
+  const amount = dayCount(sorted);
+  const halfDay = sorted.length === 1 && sorted[0].dayPart !== "full" ? ` (${sorted[0].dayPart.replace("_", " ")})` : "";
+
+  // The pending request is already counted against the balance, so "after" is what is
+  // available now and "current" is that plus this request.
+  let current = "Not applicable";
+  let after = "Not applicable";
+  if (request.leaveType.code !== "unpaid") {
+    const balance = await getLeaveBalance(request.employeeId, request.leaveTypeId, sorted[0].leaveDate.getUTCFullYear());
+    current = days(balance.available + amount);
+    after = days(balance.available);
+  }
+
+  await send(
+    await approversFor(request.employee),
+    {
+      title: `Leave request from ${request.employee.name}`,
+      body: `${leaveSummary(request)}. Waiting for your approval.`,
+      link: "/admin",
+    },
+    {
+      details: [
+        { label: "Number of leaves", value: days(amount) },
+        { label: "Leave type", value: LEAVE_LABEL[request.leaveType.code] },
+        { label: "Date from", value: formatDate(sorted[0].leaveDate) + halfDay },
+        { label: "Date to", value: formatDate(sorted[sorted.length - 1].leaveDate) + halfDay },
+        { label: "Reason", value: request.reason?.trim() || "Not given" },
+        { label: "Current leave balance", value: current },
+        { label: "Leave balance after the leave", value: after },
+      ],
+    }
+  );
 }
 
 export async function notifyLeaveDecided(requestId: string) {
@@ -94,11 +130,27 @@ async function loadWfh(requestId: string) {
 export async function notifyWfhSubmitted(requestId: string) {
   const request = await loadWfh(requestId);
   if (!request || request.status !== "pending") return;
-  await send(await approversFor(request.employee), {
-    title: `${request.employee.name} requested WFH`,
-    body: `${formatDate(request.wfhDate)}. Waiting for your approval.`,
-    link: "/admin",
-  });
+  const balance = await getWfhBalance(request.employeeId, request.wfhDate.getUTCFullYear());
+  await send(
+    await approversFor(request.employee),
+    {
+      title: `WFH request from ${request.employee.name}`,
+      body: `${formatDate(request.wfhDate)}. Waiting for your approval.`,
+      link: "/admin",
+    },
+    {
+      details: [
+        { label: "Number of leaves", value: days(1) },
+        { label: "Leave type", value: "Work from home" },
+        { label: "Date from", value: formatDate(request.wfhDate) },
+        { label: "Date to", value: formatDate(request.wfhDate) },
+        { label: "Reason", value: request.reason.trim() || "Not given" },
+        // This pending request is already counted, as with leave above.
+        { label: "Current leave balance", value: days(balance.available + 1) },
+        { label: "Leave balance after the leave", value: days(balance.available) },
+      ],
+    }
+  );
 }
 
 export async function notifyWfhDecided(requestId: string) {
