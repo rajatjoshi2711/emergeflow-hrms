@@ -191,6 +191,12 @@ body {
 /* ---------------------------------------------------------------------- */
 
 .ef-btn {
+  /* Icon and label always sit on one line, centred. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
   font-family: var(--font-body);
   font-weight: 600;
   font-size: 14px;
@@ -202,6 +208,9 @@ body {
     background var(--dur-2) var(--ease-out),
     transform var(--dur-1) var(--ease-out),
     border-color var(--dur-2) var(--ease-out);
+}
+.ef-btn svg {
+  flex-shrink: 0;
 }
 .ef-btn:active {
   transform: translateY(1px);
