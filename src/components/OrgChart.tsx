@@ -60,16 +60,14 @@ function countAll(node: Node): number {
   return node.reports.reduce((sum, r) => sum + 1 + countAll(r), 0);
 }
 
-function PersonCard({ node }: { node: Node }) {
+function PersonCard({ node, linked }: { node: Node; linked: boolean }) {
   const accent = ROLE_ACCENT[node.role];
   const total = countAll(node);
   return (
-    <Link
-      href={`/admin/people/${node.id}`}
+    <CardShell
+      href={linked ? `/admin/people/${node.id}` : null}
       className="flex w-56 flex-col items-center gap-2 rounded-[var(--radius-card)] border bg-white px-4 pb-4 pt-5 text-center transition-shadow hover:shadow-[var(--shadow-md)]"
       style={{ borderColor: "var(--border)", borderTop: `4px solid ${accent.color}`, boxShadow: "var(--shadow-sm)" }}
-      onPointerDown={(e) => e.stopPropagation()}
-      draggable={false}
     >
       <div
         className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full"
@@ -109,18 +107,34 @@ function PersonCard({ node }: { node: Node }) {
           {total > node.reports.length ? `, ${total} in all` : ""}
         </p>
       )}
+    </CardShell>
+  );
+}
+
+/** A card links to the profile only when the viewer may open it. HR can't open admin profiles. */
+function CardShell({ href, className, style, children }: { href: string | null; className: string; style: React.CSSProperties; children: React.ReactNode }) {
+  if (!href) {
+    return (
+      <div className={className} style={style}>
+        {children}
+      </div>
+    );
+  }
+  return (
+    <Link href={href} className={className} style={style} onPointerDown={(e) => e.stopPropagation()} draggable={false}>
+      {children}
     </Link>
   );
 }
 
-function Branch({ node }: { node: Node }) {
+function Branch({ node, viewerIsAdmin }: { node: Node; viewerIsAdmin: boolean }) {
   return (
     <li>
-      <PersonCard node={node} />
+      <PersonCard node={node} linked={viewerIsAdmin || node.role !== "admin"} />
       {node.reports.length > 0 && (
         <ul>
           {node.reports.map((r) => (
-            <Branch key={r.id} node={r} />
+            <Branch key={r.id} node={r} viewerIsAdmin={viewerIsAdmin} />
           ))}
         </ul>
       )}
@@ -128,7 +142,7 @@ function Branch({ node }: { node: Node }) {
   );
 }
 
-export function OrgChart({ people }: { people: OrgPerson[] }) {
+export function OrgChart({ people, viewerIsAdmin }: { people: OrgPerson[]; viewerIsAdmin: boolean }) {
   const roots = useMemo(() => buildTree(people), [people]);
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -250,7 +264,7 @@ export function OrgChart({ people }: { people: OrgPerson[] }) {
         >
           <ul className="ef-orgtree gap-10">
             {roots.map((root) => (
-              <Branch key={root.id} node={root} />
+              <Branch key={root.id} node={root} viewerIsAdmin={viewerIsAdmin} />
             ))}
           </ul>
         </div>

@@ -55,6 +55,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         { href: "/hr", label: "Attendance today", icon: "attendance" },
         { href: "/admin/team-calendar", label: "Team calendar", icon: "teamCalendar" },
         { href: "/admin/people", label: "People", icon: "people" },
+        { href: "/admin/org-chart", label: "Org chart", icon: "orgChart" },
         { href: "/admin/holidays", label: "Holiday calendar", icon: "holidayAdmin" },
       ],
     });

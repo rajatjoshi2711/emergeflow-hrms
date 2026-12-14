@@ -52,10 +52,10 @@ export async function proxy(request: NextRequest) {
   // Admins and HR can also view the plain employee dashboard for their own balances.
   const isSharedEmployeeView =
     (role === "admin" || role === "hr") && pathname.startsWith("/employee");
-  // HR also manages People and the holiday calendar, and sees the team calendar.
+  // HR also manages People and the holiday calendar, and sees the team calendar and org chart.
   const isHrSharedAdminPage =
     role === "hr" &&
-    ["/admin/people", "/admin/holidays", "/admin/team-calendar"].some((p) => pathname.startsWith(p));
+    ["/admin/people", "/admin/holidays", "/admin/team-calendar", "/admin/org-chart"].some((p) => pathname.startsWith(p));
 
   if (!isOwnArea && !isSharedEmployeeView && !isHrSharedAdminPage) {
     return NextResponse.redirect(new URL(allowedPrefix ?? "/login", request.url));
