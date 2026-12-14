@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { notifyClaimSubmitted } from "@/lib/notifications";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { formatDate } from "@/lib/format";
@@ -85,6 +86,7 @@ export async function POST(request: Request) {
     },
     select: { id: true, estimatedSettlementDate: true },
   });
+  after(() => notifyClaimSubmitted(claim.id));
 
   return NextResponse.json(
     {

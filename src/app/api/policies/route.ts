@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { notifyPolicyPublished } from "@/lib/notifications";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { canManagePeople } from "@/lib/roles";
@@ -40,5 +41,6 @@ export async function POST(request: Request) {
     },
     select: { id: true },
   });
+  after(() => notifyPolicyPublished(title, session.employeeId));
   return NextResponse.json({ id: doc.id }, { status: 201 });
 }

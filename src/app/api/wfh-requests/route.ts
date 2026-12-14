@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { notifyWfhSubmitted } from "@/lib/notifications";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
@@ -116,6 +117,7 @@ export async function POST(request: Request) {
   const wfhRequest = await prisma.wfhRequest.create({
     data: { employeeId: session.employeeId, kind: "regular", wfhDate, reason: parsed.data.reason },
   });
+  after(() => notifyWfhSubmitted(wfhRequest.id));
 
   return NextResponse.json({ request: wfhRequest }, { status: 201 });
 }

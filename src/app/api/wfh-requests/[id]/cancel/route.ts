@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { notifyWfhCancelled } from "@/lib/notifications";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 
@@ -52,5 +53,6 @@ export async function POST(
     data: { status: "cancelled", decidedAt: new Date() },
   });
 
+  after(() => notifyWfhCancelled(id));
   return NextResponse.json({ request: updated });
 }

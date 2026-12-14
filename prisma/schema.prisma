@@ -76,6 +76,7 @@ model Employee {
   reimbursementClaims       ReimbursementClaim[]       @relation("ClaimOwner")
   reimbursementsSettled     ReimbursementClaim[]       @relation("ClaimSettledBy")
   profileFiles              ProfileFile[]
+  notifications             Notification[]
 
   @@map("employees")
 }
@@ -385,4 +386,20 @@ model ProfileFile {
   @@unique([employeeId, docType])
   @@index([employeeId, kind])
   @@map("profile_files")
+}
+
+/** An in-app notice for one person, shown under the bell in the top bar. */
+model Notification {
+  id          String    @id @default(uuid())
+  recipientId String    @map("recipient_id")
+  recipient   Employee  @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  title       String
+  body        String
+  // Where clicking the notification takes the person, for example /admin.
+  link        String
+  readAt      DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([recipientId, createdAt])
+  @@map("notifications")
 }

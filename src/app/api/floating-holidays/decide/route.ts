@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { notifyFloatingDecided } from "@/lib/notifications";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { decideFloatingHoliday } from "@/lib/holidays";
@@ -26,5 +27,6 @@ export async function POST(request: Request) {
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
+  after(() => notifyFloatingDecided(employeeId, holidayId));
   return NextResponse.json({ ok: true });
 }

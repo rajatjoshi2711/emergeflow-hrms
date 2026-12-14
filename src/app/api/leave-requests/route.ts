@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { notifyLeaveSubmitted } from "@/lib/notifications";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
@@ -170,5 +171,6 @@ export async function POST(request: Request) {
     include: { days: true, leaveType: true },
   });
 
+  after(() => notifyLeaveSubmitted(leaveRequest.id));
   return NextResponse.json({ request: leaveRequest }, { status: 201 });
 }

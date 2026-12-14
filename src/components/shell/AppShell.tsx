@@ -27,6 +27,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { NotificationBell } from "@/components/shell/NotificationBell";
 
 /** Icons are named, not passed as components, so the server can build the nav. */
 const ICONS = {
@@ -158,6 +159,7 @@ export function AppShell({
         </Link>
 
         <div className="ml-auto flex items-center gap-3">
+          <NotificationBell />
           <div className="hidden text-right md:block">
             <p className="ef-small font-semibold leading-tight">{user.name}</p>
             <p className="ef-caption leading-tight">

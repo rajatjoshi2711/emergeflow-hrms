@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { notifyClaimDecided } from "@/lib/notifications";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -30,5 +31,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (result.count === 0) {
     return NextResponse.json({ error: "Claim not found or already decided" }, { status: 400 });
   }
+  after(() => notifyClaimDecided(id));
   return NextResponse.json({ ok: true });
 }

@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { notifyWfhDecided } from "@/lib/notifications";
 import { getSession } from "@/lib/auth";
 import { rejectWfhRequest } from "@/lib/leave";
 
@@ -17,5 +18,6 @@ export async function POST(
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
+  after(() => notifyWfhDecided(id));
   return NextResponse.json({ ok: true });
 }
