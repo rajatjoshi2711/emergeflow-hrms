@@ -1,11 +1,12 @@
 import { prisma } from "@/lib/db";
+import { sendNotificationEmails } from "@/lib/email";
 import { formatAmount, formatDate, formatDateRange, LEAVE_LABEL } from "@/lib/format";
 
 type Notice = { title: string; body: string; link: string };
 
 /**
- * Sends a notice to each recipient. A failure here never undoes or fails the action
- * that triggered it: the request is already saved, so the error is only logged.
+ * Sends a notice to each recipient, in the app and by email. A failure here never undoes
+ * or fails the action that triggered it: the request is already saved, so it is only logged.
  */
 async function send(recipientIds: (string | null | undefined)[], notice: Notice) {
   const ids = [...new Set(recipientIds.filter((id): id is string => Boolean(id)))];
@@ -14,6 +15,15 @@ async function send(recipientIds: (string | null | undefined)[], notice: Notice)
     await prisma.notification.createMany({ data: ids.map((recipientId) => ({ recipientId, ...notice })) });
   } catch (error) {
     console.error("Could not send notification", error);
+  }
+  try {
+    const people = await prisma.employee.findMany({
+      where: { id: { in: ids }, status: "active" },
+      select: { email: true, name: true },
+    });
+    await sendNotificationEmails(people.map((p) => ({ to: p.email, name: p.name, ...notice })));
+  } catch (error) {
+    console.error("Could not send notification emails", error);
   }
 }
 
