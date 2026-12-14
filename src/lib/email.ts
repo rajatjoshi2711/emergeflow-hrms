@@ -39,11 +39,32 @@ function appUrl(path: string): string {
   return base ? `${base}${path}` : path;
 }
 
+/**
+ * A "bulletproof" button. Desktop Outlook renders email with Word, which ignores padding
+ * and rounded corners on links, so it gets a VML rounded rectangle instead. Every other
+ * client uses the table cell, whose padding and background all clients respect.
+ */
+function renderButton(url: string, label: string): string {
+  return `<!--[if mso]>
+          <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${url}" style="height:42px;v-text-anchor:middle;width:160px;" arcsize="24%" stroke="f" fillcolor="#0d519b">
+            <w:anchorlock/>
+            <center style="color:#ffffff;font-family:Segoe UI,Arial,sans-serif;font-size:14px;font-weight:600;">${label}</center>
+          </v:roundrect>
+          <![endif]-->
+          <!--[if !mso]><!-->
+          <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate;">
+            <tr><td align="center" bgcolor="#0d519b" style="background:#0d519b;border-radius:10px;">
+              <a href="${url}" style="display:inline-block;padding:11px 22px;font-family:Manrope,Segoe UI,Arial,sans-serif;font-size:14px;font-weight:600;line-height:20px;color:#ffffff;text-decoration:none;border-radius:10px;">${label}</a>
+            </td></tr>
+          </table>
+          <!--<![endif]-->`;
+}
+
 /** A plain, EmergeFlow-styled email. Inline styles only, as email clients require. */
 function renderHtml(email: NotificationEmail): string {
   const url = escapeHtml(appUrl(email.link));
   return `<!DOCTYPE html>
-<html><body style="margin:0;padding:0;background:#f4f6f8;font-family:Manrope,Segoe UI,Arial,sans-serif;color:#111928;">
+<html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><body style="margin:0;padding:0;background:#f4f6f8;font-family:Manrope,Segoe UI,Arial,sans-serif;color:#111928;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f8;padding:32px 16px;">
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #d2dae3;border-radius:14px;overflow:hidden;">
@@ -54,7 +75,7 @@ function renderHtml(email: NotificationEmail): string {
           <h1 style="margin:0 0 10px;font-size:20px;line-height:1.3;font-weight:700;color:#111928;">${escapeHtml(email.title)}</h1>
           <p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#2f3d52;">${escapeHtml(email.body)}</p>
           ${renderDetails(email.details)}
-          <a href="${url}" style="display:inline-block;background:#0d519b;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:11px 20px;border-radius:10px;">Open in HRMS</a>
+          ${renderButton(url, "Open in HRMS")}
         </td></tr>
         <tr><td style="padding:24px 28px 28px;font-size:12px;line-height:1.5;color:#8896a8;">
           You get this email because it also appeared in your HRMS notifications.
