@@ -474,3 +474,69 @@ textarea.ef-input {
 .ef-btn-text:hover {
   text-decoration: underline;
 }
+
+/* Org chart: nested lists joined by connector lines. */
+.ef-orgtree,
+.ef-orgtree ul {
+  display: flex;
+  justify-content: center;
+  padding-top: 28px;
+  position: relative;
+}
+.ef-orgtree {
+  padding-top: 0;
+}
+.ef-orgtree li {
+  list-style: none;
+  position: relative;
+  padding: 28px 10px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ef-orgtree > li {
+  padding-top: 0;
+}
+/* Horizontal rail across siblings, and the drop line into each card. */
+.ef-orgtree ul > li::before,
+.ef-orgtree ul > li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 28px;
+  border-top: 2px solid var(--neutral-300);
+}
+.ef-orgtree ul > li::before {
+  right: 50%;
+}
+.ef-orgtree ul > li::after {
+  left: 50%;
+  border-left: 2px solid var(--neutral-300);
+}
+.ef-orgtree ul > li:only-child::before {
+  display: none;
+}
+.ef-orgtree ul > li:only-child::after {
+  border-top: none;
+}
+.ef-orgtree ul > li:first-child::before,
+.ef-orgtree ul > li:last-child::after {
+  border-top: none;
+}
+.ef-orgtree ul > li:last-child::before {
+  border-right: 2px solid var(--neutral-300);
+  border-top-right-radius: 8px;
+}
+.ef-orgtree ul > li:first-child::after {
+  border-top-left-radius: 8px;
+}
+/* The line down from a manager to the rail below. */
+.ef-orgtree ul::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 28px;
+  border-left: 2px solid var(--neutral-300);
+}
