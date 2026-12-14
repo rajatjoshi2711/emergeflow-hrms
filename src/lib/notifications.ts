@@ -59,24 +59,42 @@ function days(n: number): string {
   return `${n} ${n === 1 ? "day" : "days"}`;
 }
 
-export async function notifyLeaveSubmitted(requestId: string) {
-  const request = await loadLeave(requestId);
-  if (!request || request.status !== "pending") return;
+type LeaveWithDetails = NonNullable<Awaited<ReturnType<typeof loadLeave>>>;
+
+/**
+ * The table shown in leave emails. Pending and approved requests are already counted
+ * against the balance, so "current" adds this request back. A rejected request was
+ * never deducted, so the balance stays the same.
+ */
+async function leaveDetails(request: LeaveWithDetails): Promise<DetailRow[] | undefined> {
   const sorted = [...request.days].sort((a, b) => a.leaveDate.getTime() - b.leaveDate.getTime());
-  if (sorted.length === 0) return;
+  if (sorted.length === 0) return undefined;
   const amount = dayCount(sorted);
   const halfDay = sorted.length === 1 && sorted[0].dayPart !== "full" ? ` (${sorted[0].dayPart.replace("_", " ")})` : "";
 
-  // The pending request is already counted against the balance, so "after" is what is
-  // available now and "current" is that plus this request.
   let current = "Not applicable";
   let after = "Not applicable";
   if (request.leaveType.code !== "unpaid") {
     const balance = await getLeaveBalance(request.employeeId, request.leaveTypeId, sorted[0].leaveDate.getUTCFullYear());
-    current = days(balance.available + amount);
+    const deducted = request.status === "rejected" ? 0 : amount;
+    current = days(balance.available + deducted);
     after = days(balance.available);
   }
 
+  return [
+    { label: "Number of leaves", value: days(amount) },
+    { label: "Leave type", value: LEAVE_LABEL[request.leaveType.code] },
+    { label: "Date from", value: formatDate(sorted[0].leaveDate) + halfDay },
+    { label: "Date to", value: formatDate(sorted[sorted.length - 1].leaveDate) + halfDay },
+    { label: "Reason", value: request.reason?.trim() || "Not given" },
+    { label: "Current leave balance", value: current },
+    { label: "Leave balance after the leave", value: after },
+  ];
+}
+
+export async function notifyLeaveSubmitted(requestId: string) {
+  const request = await loadLeave(requestId);
+  if (!request || request.status !== "pending") return;
   await send(
     await approversFor(request.employee),
     {
@@ -84,28 +102,22 @@ export async function notifyLeaveSubmitted(requestId: string) {
       body: `${leaveSummary(request)}. Waiting for your approval.`,
       link: "/admin",
     },
-    {
-      details: [
-        { label: "Number of leaves", value: days(amount) },
-        { label: "Leave type", value: LEAVE_LABEL[request.leaveType.code] },
-        { label: "Date from", value: formatDate(sorted[0].leaveDate) + halfDay },
-        { label: "Date to", value: formatDate(sorted[sorted.length - 1].leaveDate) + halfDay },
-        { label: "Reason", value: request.reason?.trim() || "Not given" },
-        { label: "Current leave balance", value: current },
-        { label: "Leave balance after the leave", value: after },
-      ],
-    }
+    { details: await leaveDetails(request) }
   );
 }
 
 export async function notifyLeaveDecided(requestId: string) {
   const request = await loadLeave(requestId);
   if (!request || (request.status !== "approved" && request.status !== "rejected")) return;
-  await send([request.employeeId], {
-    title: `Your leave was ${DECISION_WORD[request.status]}`,
-    body: `${leaveSummary(request)}.`,
-    link: "/employee/leave",
-  });
+  await send(
+    [request.employeeId],
+    {
+      title: `Your leave was ${DECISION_WORD[request.status]}`,
+      body: `${leaveSummary(request)}.`,
+      link: "/employee/leave",
+    },
+    { details: await leaveDetails(request) }
+  );
 }
 
 export async function notifyLeaveCancelled(requestId: string) {
@@ -127,10 +139,26 @@ async function loadWfh(requestId: string) {
   });
 }
 
+type WfhWithEmployee = NonNullable<Awaited<ReturnType<typeof loadWfh>>>;
+
+/** The table shown in WFH emails. Balances follow the same rule as leaveDetails. */
+async function wfhDetails(request: WfhWithEmployee): Promise<DetailRow[]> {
+  const balance = await getWfhBalance(request.employeeId, request.wfhDate.getUTCFullYear());
+  const deducted = request.status === "rejected" ? 0 : 1;
+  return [
+    { label: "Number of leaves", value: days(1) },
+    { label: "Leave type", value: "Work from home" },
+    { label: "Date from", value: formatDate(request.wfhDate) },
+    { label: "Date to", value: formatDate(request.wfhDate) },
+    { label: "Reason", value: request.reason.trim() || "Not given" },
+    { label: "Current leave balance", value: days(balance.available + deducted) },
+    { label: "Leave balance after the leave", value: days(balance.available) },
+  ];
+}
+
 export async function notifyWfhSubmitted(requestId: string) {
   const request = await loadWfh(requestId);
   if (!request || request.status !== "pending") return;
-  const balance = await getWfhBalance(request.employeeId, request.wfhDate.getUTCFullYear());
   await send(
     await approversFor(request.employee),
     {
@@ -138,29 +166,22 @@ export async function notifyWfhSubmitted(requestId: string) {
       body: `${formatDate(request.wfhDate)}. Waiting for your approval.`,
       link: "/admin",
     },
-    {
-      details: [
-        { label: "Number of leaves", value: days(1) },
-        { label: "Leave type", value: "Work from home" },
-        { label: "Date from", value: formatDate(request.wfhDate) },
-        { label: "Date to", value: formatDate(request.wfhDate) },
-        { label: "Reason", value: request.reason.trim() || "Not given" },
-        // This pending request is already counted, as with leave above.
-        { label: "Current leave balance", value: days(balance.available + 1) },
-        { label: "Leave balance after the leave", value: days(balance.available) },
-      ],
-    }
+    { details: await wfhDetails(request) }
   );
 }
 
 export async function notifyWfhDecided(requestId: string) {
   const request = await loadWfh(requestId);
   if (!request || (request.status !== "approved" && request.status !== "rejected")) return;
-  await send([request.employeeId], {
-    title: `Your WFH was ${DECISION_WORD[request.status]}`,
-    body: `${formatDate(request.wfhDate)}.`,
-    link: "/employee/wfh",
-  });
+  await send(
+    [request.employeeId],
+    {
+      title: `Your WFH was ${DECISION_WORD[request.status]}`,
+      body: `${formatDate(request.wfhDate)}.`,
+      link: "/employee/wfh",
+    },
+    { details: await wfhDetails(request) }
+  );
 }
 
 export async function notifyWfhCancelled(requestId: string) {
