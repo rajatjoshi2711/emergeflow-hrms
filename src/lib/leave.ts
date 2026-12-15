@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/db";
+import { prisma, withEmployeeLock, type Db } from "@/lib/db";
 import { monthBounds } from "@/lib/leave-rules";
 import type { DayPart, LeaveCode } from "@/generated/prisma/enums";
 
@@ -35,8 +35,8 @@ export type LeaveBalanceSummary = {
   available: number;
 };
 
-async function pendingAmount(employeeId: string, leaveTypeId: number, year: number) {
-  const requests = await prisma.leaveRequest.findMany({
+export async function pendingAmount(employeeId: string, leaveTypeId: number, year: number, db: Db = prisma) {
+  const requests = await db.leaveRequest.findMany({
     where: {
       employeeId,
       leaveTypeId,
@@ -55,16 +55,17 @@ async function pendingAmount(employeeId: string, leaveTypeId: number, year: numb
 export async function getLeaveBalance(
   employeeId: string,
   leaveTypeId: number,
-  year: number
+  year: number,
+  db: Db = prisma
 ): Promise<LeaveBalanceSummary> {
-  const balance = await prisma.leaveBalance.findUnique({
+  const balance = await db.leaveBalance.findUnique({
     where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId, year } },
   });
 
   const creditedTotal = Number(balance?.creditedTotal ?? 0);
   const used = Number(balance?.used ?? 0);
   const lapsed = Number(balance?.lapsed ?? 0);
-  const pending = await pendingAmount(employeeId, leaveTypeId, year);
+  const pending = await pendingAmount(employeeId, leaveTypeId, year, db);
 
   return { creditedTotal, used, lapsed, pending, available: creditedTotal - used - lapsed - pending };
 }
@@ -73,38 +74,62 @@ export type LeaveDecisionResult =
   | { ok: true }
   | { ok: false; status: number; error: string };
 
-async function loadPendingRequestForAdmin(requestId: string, adminId: string) {
+const NO_LONGER_PENDING = { ok: false, status: 409, error: "Request is no longer pending" } as const;
+
+/**
+ * Who may decide someone's request: their approving admin, or, when they have none
+ * (admins themselves, usually), any other admin. Nobody decides their own.
+ */
+export function canDecideFor(employee: { id: string; assignedAdminId: string | null }, adminId: string): boolean {
+  if (employee.id === adminId) return false;
+  return employee.assignedAdminId ? employee.assignedAdminId === adminId : true;
+}
+
+async function loadLeaveForDecision(requestId: string, adminId: string) {
   const request = await prisma.leaveRequest.findUnique({
     where: { id: requestId },
-    include: { employee: true, days: true },
+    include: { employee: { select: { id: true, assignedAdminId: true, status: true } }, days: true },
   });
-
-  if (!request) {
-    return { request: null, error: { status: 404, error: "Request not found" } as const };
+  if (!request) return { request: null, error: { ok: false, status: 404, error: "Request not found" } as const };
+  if (!canDecideFor(request.employee, adminId)) {
+    return { request: null, error: { ok: false, status: 403, error: "Not authorized for this employee" } as const };
   }
-  if (request.employee.assignedAdminId !== adminId) {
-    return { request: null, error: { status: 403, error: "Not authorized for this employee" } as const };
-  }
-  if (request.status !== "pending") {
-    return { request: null, error: { status: 400, error: "Request is no longer pending" } as const };
-  }
+  if (request.status !== "pending") return { request: null, error: NO_LONGER_PENDING };
   return { request, error: null };
 }
 
 export async function approveLeaveRequest(requestId: string, adminId: string): Promise<LeaveDecisionResult> {
-  const { request, error } = await loadPendingRequestForAdmin(requestId, adminId);
-  if (error) return { ok: false, ...error };
-  if (!request) return { ok: false, status: 404, error: "Request not found" };
+  const { request, error } = await loadLeaveForDecision(requestId, adminId);
+  if (!request) return error;
+  if (request.employee.status !== "active") {
+    return { ok: false, status: 400, error: "This person is no longer active. Reject the request instead." };
+  }
 
   const year = request.days[0].leaveDate.getUTCFullYear();
   const amount = request.days.reduce((sum, day) => sum + dayAmount(day.dayPart), 0);
 
-  await prisma.$transaction([
-    prisma.leaveRequest.update({
-      where: { id: requestId },
+  return withEmployeeLock(request.employeeId, async (tx) => {
+    // Re-check the balance now: credits can lapse, and other requests can be approved,
+    // between submitting and approving. Other pending requests don't count here.
+    if (request.leaveTypeId !== LEAVE_TYPE_ID.unpaid) {
+      const balance = await getLeaveBalance(request.employeeId, request.leaveTypeId, year, tx);
+      if (balance.available + balance.pending < amount) {
+        return {
+          ok: false,
+          status: 409,
+          error: `Only ${balance.available + balance.pending} day(s) left in this balance. Reject the request instead.`,
+        } as const;
+      }
+    }
+
+    // Only the first of two simultaneous decisions finds it still pending.
+    const claimed = await tx.leaveRequest.updateMany({
+      where: { id: requestId, status: "pending" },
       data: { status: "approved", approverId: adminId, decidedAt: new Date() },
-    }),
-    prisma.leaveLedgerEntry.create({
+    });
+    if (claimed.count === 0) return NO_LONGER_PENDING;
+
+    await tx.leaveLedgerEntry.create({
       data: {
         employeeId: request.employeeId,
         leaveTypeId: request.leaveTypeId,
@@ -114,36 +139,33 @@ export async function approveLeaveRequest(requestId: string, adminId: string): P
         reason: `Approved leave request ${requestId}`,
         createdById: adminId,
       },
-    }),
-    prisma.leaveBalance.upsert({
+    });
+    await tx.leaveBalance.upsert({
       where: { employeeId_leaveTypeId_year: { employeeId: request.employeeId, leaveTypeId: request.leaveTypeId, year } },
       update: { used: { increment: amount } },
       create: { employeeId: request.employeeId, leaveTypeId: request.leaveTypeId, year, used: amount },
-    }),
-  ]);
-
-  return { ok: true };
+    });
+    return { ok: true } as const;
+  });
 }
 
 export async function rejectLeaveRequest(requestId: string, adminId: string): Promise<LeaveDecisionResult> {
-  const { request, error } = await loadPendingRequestForAdmin(requestId, adminId);
-  if (error) return { ok: false, ...error };
-  if (!request) return { ok: false, status: 404, error: "Request not found" };
+  const { request, error } = await loadLeaveForDecision(requestId, adminId);
+  if (!request) return error;
 
-  await prisma.leaveRequest.update({
-    where: { id: requestId },
+  const claimed = await prisma.leaveRequest.updateMany({
+    where: { id: requestId, status: "pending" },
     data: { status: "rejected", approverId: adminId, decidedAt: new Date() },
   });
-
-  return { ok: true };
+  return claimed.count === 1 ? { ok: true } : NO_LONGER_PENDING;
 }
 
-export async function getWfhBalance(employeeId: string, year: number): Promise<LeaveBalanceSummary> {
-  const balance = await prisma.wfhBalance.findUnique({
+export async function getWfhBalance(employeeId: string, year: number, db: Db = prisma): Promise<LeaveBalanceSummary> {
+  const balance = await db.wfhBalance.findUnique({
     where: { employeeId_year: { employeeId, year } },
   });
 
-  const requests = await prisma.wfhRequest.findMany({
+  const requests = await db.wfhRequest.findMany({
     where: {
       employeeId,
       kind: "regular",
@@ -173,9 +195,13 @@ export type MenstrualWfhBalance = {
  * ledger rather than a cached balance row: only this month's entries count,
  * which is what makes unused days lapse at month end without a lapse job.
  */
-export async function getMenstrualWfhBalance(employeeId: string, today: Date): Promise<MenstrualWfhBalance> {
+export async function getMenstrualWfhBalance(
+  employeeId: string,
+  today: Date,
+  db: Db = prisma
+): Promise<MenstrualWfhBalance> {
   const { start, end } = monthBounds(today);
-  const entries = await prisma.wfhLedgerEntry.groupBy({
+  const entries = await db.wfhLedgerEntry.groupBy({
     by: ["entryType"],
     where: { employeeId, kind: "menstrual", effectiveDate: { gte: start, lt: end } },
     _sum: { amount: true },
@@ -188,37 +214,41 @@ export async function getMenstrualWfhBalance(employeeId: string, today: Date): P
   return { credited, used, available: credited - used, lapsesOn: end };
 }
 
-async function loadPendingWfhRequestForAdmin(requestId: string, adminId: string) {
+async function loadWfhForDecision(requestId: string, adminId: string) {
   const request = await prisma.wfhRequest.findUnique({
     where: { id: requestId },
-    include: { employee: true },
+    include: { employee: { select: { id: true, assignedAdminId: true, status: true } } },
   });
-
-  if (!request) {
-    return { request: null, error: { status: 404, error: "Request not found" } as const };
+  if (!request) return { request: null, error: { ok: false, status: 404, error: "Request not found" } as const };
+  if (!canDecideFor(request.employee, adminId)) {
+    return { request: null, error: { ok: false, status: 403, error: "Not authorized for this employee" } as const };
   }
-  if (request.employee.assignedAdminId !== adminId) {
-    return { request: null, error: { status: 403, error: "Not authorized for this employee" } as const };
-  }
-  if (request.status !== "pending") {
-    return { request: null, error: { status: 400, error: "Request is no longer pending" } as const };
-  }
+  if (request.status !== "pending") return { request: null, error: NO_LONGER_PENDING };
   return { request, error: null };
 }
 
 export async function approveWfhRequest(requestId: string, adminId: string): Promise<LeaveDecisionResult> {
-  const { request, error } = await loadPendingWfhRequestForAdmin(requestId, adminId);
-  if (error) return { ok: false, ...error };
-  if (!request) return { ok: false, status: 404, error: "Request not found" };
+  const { request, error } = await loadWfhForDecision(requestId, adminId);
+  if (!request) return error;
+  if (request.employee.status !== "active") {
+    return { ok: false, status: 400, error: "This person is no longer active. Reject the request instead." };
+  }
 
   const year = request.wfhDate.getUTCFullYear();
 
-  await prisma.$transaction([
-    prisma.wfhRequest.update({
-      where: { id: requestId },
+  return withEmployeeLock(request.employeeId, async (tx) => {
+    const balance = await getWfhBalance(request.employeeId, year, tx);
+    if (balance.available + balance.pending < 1) {
+      return { ok: false, status: 409, error: "No WFH days left in this balance. Reject the request instead." } as const;
+    }
+
+    const claimed = await tx.wfhRequest.updateMany({
+      where: { id: requestId, status: "pending" },
       data: { status: "approved", approverId: adminId, decidedAt: new Date() },
-    }),
-    prisma.wfhLedgerEntry.create({
+    });
+    if (claimed.count === 0) return NO_LONGER_PENDING;
+
+    await tx.wfhLedgerEntry.create({
       data: {
         employeeId: request.employeeId,
         entryType: "debit",
@@ -226,26 +256,23 @@ export async function approveWfhRequest(requestId: string, adminId: string): Pro
         effectiveDate: new Date(),
         reason: `Approved WFH request ${requestId}`,
       },
-    }),
-    prisma.wfhBalance.upsert({
+    });
+    await tx.wfhBalance.upsert({
       where: { employeeId_year: { employeeId: request.employeeId, year } },
       update: { used: { increment: 1 } },
       create: { employeeId: request.employeeId, year, used: 1 },
-    }),
-  ]);
-
-  return { ok: true };
+    });
+    return { ok: true } as const;
+  });
 }
 
 export async function rejectWfhRequest(requestId: string, adminId: string): Promise<LeaveDecisionResult> {
-  const { request, error } = await loadPendingWfhRequestForAdmin(requestId, adminId);
-  if (error) return { ok: false, ...error };
-  if (!request) return { ok: false, status: 404, error: "Request not found" };
+  const { request, error } = await loadWfhForDecision(requestId, adminId);
+  if (!request) return error;
 
-  await prisma.wfhRequest.update({
-    where: { id: requestId },
+  const claimed = await prisma.wfhRequest.updateMany({
+    where: { id: requestId, status: "pending" },
     data: { status: "rejected", approverId: adminId, decidedAt: new Date() },
   });
-
-  return { ok: true };
+  return claimed.count === 1 ? { ok: true } : NO_LONGER_PENDING;
 }

@@ -1,8 +1,10 @@
 import { after, NextResponse } from "next/server";
 import { notifyWfhSubmitted } from "@/lib/notifications";
 import { z } from "zod";
-import { prisma } from "@/lib/db";
+import { withEmployeeLock, type Db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+
+type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 import { getMenstrualWfhBalance, getWfhBalance } from "@/lib/leave";
 import { monthBounds } from "@/lib/leave-rules";
 
@@ -32,7 +34,12 @@ export async function POST(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+  // Every check and the insert run under one per-employee lock, so two submissions at
+  // once can't both pass the clash and balance checks. `prisma` below is the transaction.
+  return withEmployeeLock(session.employeeId, (tx) => createRequest(request, session, tx));
+}
 
+async function createRequest(request: Request, session: Session, prisma: Db) {
   const body = await request.json().catch(() => null);
   // Requests from before menstrual WFH existed carry no kind; they are regular.
   const parsed = createRequestSchema.safeParse(body && typeof body === "object" ? { kind: "regular", ...body } : body);
@@ -44,7 +51,7 @@ export async function POST(request: Request) {
           ? `Give a reason for working from home (up to ${WFH_REASON_MAX_LENGTH} characters)`
           : "Invalid request",
       },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -64,7 +71,7 @@ export async function POST(request: Request) {
 
   if (parsed.data.kind === "menstrual") {
     const employee = await prisma.employee.findUnique({ where: { id: session.employeeId } });
-    if (employee?.gender !== "female") {
+    if (employee?.status !== "active" || employee.gender !== "female") {
       return NextResponse.json({ error: "Menstrual WFH is not available on your account" }, { status: 403 });
     }
 
@@ -74,34 +81,32 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Pick a day in the current month" }, { status: 400 });
     }
 
-    const balance = await getMenstrualWfhBalance(session.employeeId, today);
+    const balance = await getMenstrualWfhBalance(session.employeeId, today, prisma);
     if (balance.available < 1) {
       return NextResponse.json({ error: "No menstrual WFH days left this month" }, { status: 400 });
     }
 
     // Auto-approved: recorded and debited in one step, with no approver.
-    const [wfhRequest] = await prisma.$transaction([
-      prisma.wfhRequest.create({
-        data: {
-          employeeId: session.employeeId,
-          kind: "menstrual",
-          wfhDate,
-          reason: MENSTRUAL_REASON,
-          status: "approved",
-          decidedAt: new Date(),
-        },
-      }),
-      prisma.wfhLedgerEntry.create({
-        data: {
-          employeeId: session.employeeId,
-          kind: "menstrual",
-          entryType: "debit",
-          amount: 1,
-          effectiveDate: wfhDate,
-          reason: "Menstrual WFH taken",
-        },
-      }),
-    ]);
+    const wfhRequest = await prisma.wfhRequest.create({
+      data: {
+        employeeId: session.employeeId,
+        kind: "menstrual",
+        wfhDate,
+        reason: MENSTRUAL_REASON,
+        status: "approved",
+        decidedAt: new Date(),
+      },
+    });
+    await prisma.wfhLedgerEntry.create({
+      data: {
+        employeeId: session.employeeId,
+        kind: "menstrual",
+        entryType: "debit",
+        amount: 1,
+        effectiveDate: wfhDate,
+        reason: "Menstrual WFH taken",
+      },
+    });
     return NextResponse.json({ request: wfhRequest }, { status: 201 });
   }
 
@@ -109,7 +114,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "WFH can't be requested for past dates" }, { status: 400 });
   }
 
-  const balance = await getWfhBalance(session.employeeId, wfhDate.getUTCFullYear());
+  const balance = await getWfhBalance(session.employeeId, wfhDate.getUTCFullYear(), prisma);
   if (balance.available < 1) {
     return NextResponse.json({ error: "No WFH days available this year" }, { status: 400 });
   }

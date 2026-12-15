@@ -1,6 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { notifyWfhCancelled } from "@/lib/notifications";
-import { prisma } from "@/lib/db";
+import { prisma, withEmployeeLock } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 
 export async function POST(
@@ -27,9 +27,14 @@ export async function POST(
       return NextResponse.json({ error: "Only upcoming menstrual WFH days can be cancelled" }, { status: 400 });
     }
 
-    const [updated] = await prisma.$transaction([
-      prisma.wfhRequest.update({ where: { id }, data: { status: "cancelled", decidedAt: now } }),
-      prisma.wfhLedgerEntry.create({
+    const updated = await withEmployeeLock(existing.employeeId, async (tx) => {
+      // Conditional, so a double-clicked cancel can't credit the day back twice.
+      const claimed = await tx.wfhRequest.updateMany({
+        where: { id, status: "approved" },
+        data: { status: "cancelled", decidedAt: now },
+      });
+      if (claimed.count === 0) return null;
+      await tx.wfhLedgerEntry.create({
         data: {
           employeeId: existing.employeeId,
           kind: "menstrual",
@@ -39,8 +44,12 @@ export async function POST(
           effectiveDate: existing.wfhDate,
           reason: "Menstrual WFH cancelled",
         },
-      }),
-    ]);
+      });
+      return tx.wfhRequest.findUnique({ where: { id } });
+    });
+    if (!updated) {
+      return NextResponse.json({ error: "This day is already cancelled" }, { status: 409 });
+    }
     return NextResponse.json({ request: updated });
   }
 
@@ -48,10 +57,15 @@ export async function POST(
     return NextResponse.json({ error: "Only pending requests can be cancelled" }, { status: 400 });
   }
 
-  const updated = await prisma.wfhRequest.update({
-    where: { id },
+  // Conditional, so a cancel racing an approval can't overwrite it and strand the debit.
+  const claimed = await prisma.wfhRequest.updateMany({
+    where: { id, status: "pending" },
     data: { status: "cancelled", decidedAt: new Date() },
   });
+  if (claimed.count === 0) {
+    return NextResponse.json({ error: "Only pending requests can be cancelled" }, { status: 409 });
+  }
+  const updated = await prisma.wfhRequest.findUnique({ where: { id } });
 
   after(() => notifyWfhCancelled(id));
   return NextResponse.json({ request: updated });

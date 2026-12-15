@@ -11,7 +11,17 @@ import { AdminRecentDecisions } from "@/components/AdminRecentDecisions";
 export default async function ApprovalsPage() {
   const session = await requirePageRole(["admin"]);
 
-  const assignedToMe = { status: "pending" as const, employee: { assignedAdminId: session.employeeId } };
+  // Requests from people this admin approves for, plus anyone with no approver at all
+  // (usually other admins), whom any admin but themselves may decide. Mirrors canDecideFor.
+  const assignedToMe = {
+    status: "pending" as const,
+    employee: {
+      OR: [
+        { assignedAdminId: session.employeeId },
+        { assignedAdminId: null, id: { not: session.employeeId } },
+      ],
+    },
+  };
 
   const [pending, pendingWfh, recentDecisions, reportCount, pendingFloating] = await Promise.all([
     prisma.leaveRequest.findMany({

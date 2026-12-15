@@ -1,8 +1,10 @@
 import { after, NextResponse } from "next/server";
 import { notifyLeaveSubmitted } from "@/lib/notifications";
 import { z } from "zod";
-import { prisma } from "@/lib/db";
+import { prisma, withEmployeeLock, type Db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+
+type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 import { LEAVE_LABEL } from "@/lib/format";
 import { MAX_PAST_LEAVE_DAYS, clashingLeaveDays, earliestLeaveDate, workingLeaveDates } from "@/lib/leave-rules";
 import { formatDate } from "@/lib/format";
@@ -41,6 +43,12 @@ export async function POST(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+  // Every check and the insert run under one per-employee lock, so two submissions at
+  // once can't both pass the clash and balance checks. `prisma` below is the transaction.
+  return withEmployeeLock(session.employeeId, (tx) => createRequest(request, session, tx));
+}
+
+async function createRequest(request: Request, session: Session, prisma: Db) {
 
   const body = await request.json().catch(() => null);
   const parsed = createRequestSchema.safeParse(body);
@@ -150,7 +158,7 @@ export async function POST(request: Request) {
 
   // Leave without pay has no balance and no limit, so there is nothing to check.
   const balance =
-    leaveCode === "unpaid" ? null : await getLeaveBalance(session.employeeId, leaveTypeId, year);
+    leaveCode === "unpaid" ? null : await getLeaveBalance(session.employeeId, leaveTypeId, year, prisma);
   if (balance && requestedAmount > balance.available) {
     return NextResponse.json(
       { error: `Only ${balance.available} ${LEAVE_LABEL[leaveCode].toLowerCase()} leave day(s) available this year` },

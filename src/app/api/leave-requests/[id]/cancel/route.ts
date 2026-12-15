@@ -22,10 +22,15 @@ export async function POST(
     return NextResponse.json({ error: "Only pending requests can be cancelled" }, { status: 400 });
   }
 
-  const updated = await prisma.leaveRequest.update({
-    where: { id },
+  // Conditional, so a cancel racing an approval can't overwrite it and strand the debit.
+  const claimed = await prisma.leaveRequest.updateMany({
+    where: { id, status: "pending" },
     data: { status: "cancelled", decidedAt: new Date() },
   });
+  if (claimed.count === 0) {
+    return NextResponse.json({ error: "Only pending requests can be cancelled" }, { status: 409 });
+  }
+  const updated = await prisma.leaveRequest.findUnique({ where: { id } });
 
   after(() => notifyLeaveCancelled(id));
   return NextResponse.json({ request: updated });

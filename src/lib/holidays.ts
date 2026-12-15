@@ -1,4 +1,5 @@
-import { prisma } from "@/lib/db";
+import { prisma, withEmployeeLock, type Db } from "@/lib/db";
+import { canDecideFor } from "@/lib/leave";
 import { FLOATING_MIN_NOTICE_DAYS, hasFloatingNotice } from "@/lib/leave-rules";
 
 export async function getHolidaysForYear(year: number) {
@@ -37,6 +38,16 @@ export async function selectFloatingHoliday(
   holidayId: string,
   year: number
 ): Promise<FloatingSelectionResult> {
+  // Under the per-employee lock, so two picks at once can't both fit under the cap.
+  return withEmployeeLock(employeeId, (tx) => selectFloatingHolidayLocked(employeeId, holidayId, year, tx));
+}
+
+async function selectFloatingHolidayLocked(
+  employeeId: string,
+  holidayId: string,
+  year: number,
+  prisma: Db
+): Promise<FloatingSelectionResult> {
   const holiday = await prisma.holiday.findUnique({ where: { id: holidayId } });
   if (!holiday || holiday.holidayType !== "floating" || holiday.applicableYear !== year) {
     return { ok: false, status: 404, error: "Floating holiday not found for this year" };
@@ -72,7 +83,7 @@ export async function selectFloatingHoliday(
     };
   }
 
-  const policy = await getHolidayPolicy(year);
+  const policy = await prisma.holidayPolicy.findUnique({ where: { applicableYear: year } });
   const cap = policy?.maxFloatingHolidaysPerEmp ?? 0;
   const currentCount = await prisma.floatingHolidaySelection.count({
     where: { employeeId, year, status: { in: ["pending", "approved"] } },
@@ -131,16 +142,30 @@ export async function decideFloatingHoliday(
     include: { employee: true },
   });
   if (!request) return { ok: false, status: 404, error: "Request not found" };
-  if (request.employee.assignedAdminId !== adminId) {
+  if (!canDecideFor(request.employee, adminId)) {
     return { ok: false, status: 403, error: "Not authorized for this employee" };
   }
   if (request.status !== "pending") {
-    return { ok: false, status: 400, error: "Request is no longer pending" };
+    return { ok: false, status: 409, error: "Request is no longer pending" };
   }
 
-  await prisma.floatingHolidaySelection.update({
-    where: { employeeId_holidayId: { employeeId, holidayId } },
-    data: { status: decision, approverId: adminId, decidedAt: new Date() },
+  return withEmployeeLock(employeeId, async (tx) => {
+    if (decision === "approved") {
+      // The cap counts pending picks too, but re-check in case the policy was lowered.
+      const policy = await tx.holidayPolicy.findUnique({ where: { applicableYear: request.year } });
+      const approved = await tx.floatingHolidaySelection.count({
+        where: { employeeId, year: request.year, status: "approved" },
+      });
+      if (approved >= (policy?.maxFloatingHolidaysPerEmp ?? 0)) {
+        return { ok: false, status: 409, error: "They have already used every floating holiday allowed this year" } as const;
+      }
+    }
+    const claimed = await tx.floatingHolidaySelection.updateMany({
+      where: { employeeId, holidayId, status: "pending" },
+      data: { status: decision, approverId: adminId, decidedAt: new Date() },
+    });
+    return claimed.count === 1
+      ? ({ ok: true } as const)
+      : ({ ok: false, status: 409, error: "Request is no longer pending" } as const);
   });
-  return { ok: true };
 }
