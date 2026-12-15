@@ -1,3 +1,4 @@
+import { requirePageRole } from "@/lib/page-access";
 import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { TeamCalendar, type CalendarEntry } from "@/components/TeamCalendar";
@@ -13,6 +14,7 @@ function parseMonth(value: string | undefined): { year: number; month: number } 
 }
 
 export default async function TeamCalendarPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+  await requirePageRole(["admin", "hr"]);
   const { year, month } = parseMonth((await searchParams).month);
   const start = new Date(Date.UTC(year, month - 1, 1));
   const end = new Date(Date.UTC(year, month, 1));

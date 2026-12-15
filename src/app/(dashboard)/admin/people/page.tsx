@@ -1,12 +1,17 @@
+import { requirePageRole } from "@/lib/page-access";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { DIRECTORY_SELECT } from "@/lib/employees";
 import { PageHeader, Panel } from "@/components/shell/PageHeader";
 import { AdminEmployeeCreate } from "@/components/AdminEmployeeCreate";
 import { AdminEmployeeAssignment } from "@/components/AdminEmployeeAssignment";
 
 export default async function PeoplePage() {
-  const session = await getSession();
-  const people = await prisma.employee.findMany({ where: { status: "active" }, orderBy: { name: "asc" } });
+  const session = await requirePageRole(["admin", "hr"]);
+  const people = await prisma.employee.findMany({
+    where: { status: "active" },
+    select: DIRECTORY_SELECT,
+    orderBy: { name: "asc" },
+  });
   const admins = people.filter((p) => p.role === "admin");
   const genderMissing = people.filter((p) => !p.gender).length;
 

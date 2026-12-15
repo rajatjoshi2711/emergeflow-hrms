@@ -1,5 +1,6 @@
-import { getSession } from "@/lib/auth";
+import { requirePageRole } from "@/lib/page-access";
 import { prisma } from "@/lib/db";
+import { NAME_SELECT } from "@/lib/employees";
 import { getLeaveBalance } from "@/lib/leave";
 import { PageHeader, Panel } from "@/components/shell/PageHeader";
 import { AdminApprovalQueue } from "@/components/AdminApprovalQueue";
@@ -8,32 +9,31 @@ import { AdminFloatingApprovalQueue } from "@/components/AdminFloatingApprovalQu
 import { AdminRecentDecisions } from "@/components/AdminRecentDecisions";
 
 export default async function ApprovalsPage() {
-  const session = await getSession();
-  if (!session) return null;
+  const session = await requirePageRole(["admin"]);
 
   const assignedToMe = { status: "pending" as const, employee: { assignedAdminId: session.employeeId } };
 
   const [pending, pendingWfh, recentDecisions, reportCount, pendingFloating] = await Promise.all([
     prisma.leaveRequest.findMany({
       where: assignedToMe,
-      include: { employee: true, leaveType: true, days: true },
+      include: { employee: { select: NAME_SELECT }, leaveType: true, days: true },
       orderBy: { requestedAt: "asc" },
     }),
     prisma.wfhRequest.findMany({
       where: assignedToMe,
-      include: { employee: true },
+      include: { employee: { select: NAME_SELECT } },
       orderBy: { requestedAt: "asc" },
     }),
     prisma.leaveRequest.findMany({
       where: { status: { in: ["approved", "rejected"] }, approverId: session.employeeId },
-      include: { employee: true, leaveType: true, days: true },
+      include: { employee: { select: NAME_SELECT }, leaveType: true, days: true },
       orderBy: { decidedAt: "desc" },
       take: 10,
     }),
     prisma.employee.count({ where: { assignedAdminId: session.employeeId, status: "active" } }),
     prisma.floatingHolidaySelection.findMany({
       where: assignedToMe,
-      include: { employee: true, holiday: true },
+      include: { employee: { select: NAME_SELECT }, holiday: true },
       orderBy: { requestedAt: "asc" },
     }),
   ]);

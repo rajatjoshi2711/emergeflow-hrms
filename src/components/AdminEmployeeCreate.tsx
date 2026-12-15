@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { EmployeeModel } from "@/generated/prisma/models/Employee";
+import type { DirectoryEmployee } from "@/lib/employees";
 
 type Created = { name: string; email: string; employeeCode: string; role: string; password: string };
 
@@ -10,7 +10,7 @@ type Created = { name: string; email: string; employeeCode: string; role: string
 // router.refresh(). It lives only in memory, so a full page reload clears it.
 let lastCreated: Created | null = null;
 
-export function AdminEmployeeCreate({ admins, canCreateAdmin }: { admins: EmployeeModel[]; canCreateAdmin: boolean }) {
+export function AdminEmployeeCreate({ admins, canCreateAdmin }: { admins: DirectoryEmployee[]; canCreateAdmin: boolean }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");

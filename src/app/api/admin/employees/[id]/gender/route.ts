@@ -24,6 +24,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (!existing) {
     return NextResponse.json({ error: "Employee not found" }, { status: 404 });
   }
+  // HR manages people but never admin accounts.
+  if (session.role !== "admin" && existing.role === "admin") {
+    return NextResponse.json({ error: "Not authorized" }, { status: 403 });
+  }
 
   const employee = await prisma.employee.update({ where: { id }, data: { gender: parsed.data.gender } });
 

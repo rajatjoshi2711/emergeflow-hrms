@@ -146,6 +146,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     }
     assignedAdminId = approver.id;
   }
+  // Nobody picks their own approver.
+  if (id === session.employeeId && assignedAdminId !== employee.assignedAdminId) {
+    return NextResponse.json({ error: "You can't change your own approving admin" }, { status: 400 });
+  }
 
   const updated = await prisma.employee.update({
     where: { id },

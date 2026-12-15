@@ -5,11 +5,11 @@ import { useState } from "react";
 import type { LeaveRequestModel } from "@/generated/prisma/models/LeaveRequest";
 import type { LeaveRequestDayModel } from "@/generated/prisma/models/LeaveRequestDay";
 import type { LeaveTypeModel } from "@/generated/prisma/models/LeaveType";
-import type { EmployeeModel } from "@/generated/prisma/models/Employee";
+import type { NamedEmployee } from "@/lib/employees";
 import { LEAVE_LABEL, dayCount, formatDateRange } from "@/lib/format";
 
 type PendingRequest = LeaveRequestModel & {
-  employee: EmployeeModel;
+  employee: NamedEmployee;
   leaveType: LeaveTypeModel;
   days: LeaveRequestDayModel[];
   /** Null for leave without pay, which has no balance. */

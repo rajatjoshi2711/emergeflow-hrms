@@ -5,6 +5,39 @@ import { creditMenstrualWfh } from "@/lib/accrual";
 import type { EmploymentType, Gender, Role } from "@/generated/prisma/enums";
 import type { EmployeeModel } from "@/generated/prisma/models/Employee";
 
+/**
+ * The only employee fields that pages may send to the browser for lists and pickers.
+ * Never pass a full Employee row to a client component: it carries the password hash
+ * and personal details.
+ */
+export const DIRECTORY_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  employeeCode: true,
+  role: true,
+  employmentType: true,
+  gender: true,
+  joinDate: true,
+  assignedAdminId: true,
+} as const;
+
+export type DirectoryEmployee = {
+  id: string;
+  name: string;
+  email: string;
+  employeeCode: string;
+  role: Role;
+  employmentType: EmploymentType;
+  gender: Gender | null;
+  joinDate: Date;
+  assignedAdminId: string | null;
+};
+
+/** Just enough to name someone in a list. */
+export const NAME_SELECT = { name: true, employeeCode: true } as const;
+export type NamedEmployee = { name: string; employeeCode: string };
+
 export type CreateEmployeeInput = {
   email: string;
   name: string;

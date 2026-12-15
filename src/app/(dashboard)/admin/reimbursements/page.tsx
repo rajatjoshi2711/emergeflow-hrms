@@ -1,9 +1,11 @@
+import { requirePageRole } from "@/lib/page-access";
 import { prisma } from "@/lib/db";
 import { formatAmount } from "@/lib/format";
 import { PageHeader, Panel } from "@/components/shell/PageHeader";
 import { AdminReimbursementDashboard } from "@/components/AdminReimbursementDashboard";
 
 export default async function AdminReimbursementsPage() {
+  await requirePageRole(["admin"]);
   const include = {
     employee: { select: { name: true, employeeCode: true } },
     decidedBy: { select: { name: true } },

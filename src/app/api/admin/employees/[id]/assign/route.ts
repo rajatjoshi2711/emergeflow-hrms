@@ -30,13 +30,18 @@ export async function PATCH(
   if (!target || target.role === "admin") {
     return NextResponse.json({ error: "Employee not found or is an admin" }, { status: 404 });
   }
-  if (!newAdmin || newAdmin.role !== "admin") {
-    return NextResponse.json({ error: "Target is not an admin" }, { status: 400 });
+  if (!newAdmin || newAdmin.role !== "admin" || newAdmin.status !== "active") {
+    return NextResponse.json({ error: "Choose an active admin" }, { status: 400 });
+  }
+  // Nobody picks their own approver.
+  if (target.id === session.employeeId) {
+    return NextResponse.json({ error: "You can't change your own approving admin" }, { status: 403 });
   }
 
   const updated = await prisma.employee.update({
     where: { id },
     data: { assignedAdminId: newAdmin.id },
+    select: { id: true, assignedAdminId: true },
   });
 
   return NextResponse.json({ employee: updated });

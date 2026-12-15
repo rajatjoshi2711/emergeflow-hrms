@@ -1,8 +1,10 @@
+import { requirePageRole } from "@/lib/page-access";
 import { getHolidayPolicy, getHolidaysForYear } from "@/lib/holidays";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { AdminHolidayManager } from "@/components/AdminHolidayManager";
 
 export default async function HolidayAdminPage() {
+  await requirePageRole(["admin", "hr"]);
   const year = new Date().getFullYear();
   const [holidays, policy] = await Promise.all([getHolidaysForYear(year), getHolidayPolicy(year)]);
 

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import type { EmployeeModel } from "@/generated/prisma/models/Employee";
+import type { DirectoryEmployee } from "@/lib/employees";
 
 type Role = "admin" | "hr" | "employee";
 type EmploymentType = "full_time" | "intern";
@@ -16,8 +16,8 @@ export function AdminEmployeeEditDrawer({
   viewerIsAdmin,
   onClose,
 }: {
-  employee: EmployeeModel;
-  admins: EmployeeModel[];
+  employee: DirectoryEmployee;
+  admins: DirectoryEmployee[];
   currentUserId: string;
   viewerIsAdmin: boolean;
   onClose: () => void;

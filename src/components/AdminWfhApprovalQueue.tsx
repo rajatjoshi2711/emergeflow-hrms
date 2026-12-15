@@ -3,10 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { WfhRequestModel } from "@/generated/prisma/models/WfhRequest";
-import type { EmployeeModel } from "@/generated/prisma/models/Employee";
+import type { NamedEmployee } from "@/lib/employees";
 import { formatDate } from "@/lib/format";
 
-type PendingWfhRequest = WfhRequestModel & { employee: EmployeeModel };
+type PendingWfhRequest = WfhRequestModel & { employee: NamedEmployee };
 
 export function AdminWfhApprovalQueue({ pendingRequests }: { pendingRequests: PendingWfhRequest[] }) {
   const router = useRouter();

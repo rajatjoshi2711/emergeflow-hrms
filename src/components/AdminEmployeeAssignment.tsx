@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
-import type { EmployeeModel } from "@/generated/prisma/models/Employee";
+import type { DirectoryEmployee } from "@/lib/employees";
 import { formatDate } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/roles";
 import { AdminEmployeeEditDrawer } from "@/components/AdminEmployeeEditDrawer";
@@ -15,8 +15,8 @@ export function AdminEmployeeAssignment({
   viewerIsAdmin,
 }: {
   /** Everyone, admins included - gender applies to all of them. */
-  employees: EmployeeModel[];
-  admins: EmployeeModel[];
+  employees: DirectoryEmployee[];
+  admins: DirectoryEmployee[];
   currentUserId: string;
   /** HR can manage people too, but not admin accounts. */
   viewerIsAdmin: boolean;
@@ -39,9 +39,9 @@ export function AdminEmployeeAssignment({
   }
 
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState<EmployeeModel | null>(null);
+  const [editing, setEditing] = useState<DirectoryEmployee | null>(null);
 
-  async function remove(employee: EmployeeModel) {
+  async function remove(employee: DirectoryEmployee) {
     const ok = window.confirm(
       `Delete ${employee.name} (${employee.employeeCode})?\n\nThis permanently deletes their account, email, and all leave and WFH records. It cannot be undone.`,
     );

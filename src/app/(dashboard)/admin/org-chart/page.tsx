@@ -1,10 +1,10 @@
+import { requirePageRole } from "@/lib/page-access";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { OrgChart, type OrgPerson } from "@/components/OrgChart";
 
 export default async function OrgChartPage() {
-  const session = await getSession();
+  const session = await requirePageRole(["admin", "hr"]);
   const [people, photos] = await Promise.all([
     prisma.employee.findMany({
       where: { status: "active" },

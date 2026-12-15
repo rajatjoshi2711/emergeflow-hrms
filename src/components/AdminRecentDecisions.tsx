@@ -1,11 +1,11 @@
 import type { LeaveRequestModel } from "@/generated/prisma/models/LeaveRequest";
 import type { LeaveRequestDayModel } from "@/generated/prisma/models/LeaveRequestDay";
 import type { LeaveTypeModel } from "@/generated/prisma/models/LeaveType";
-import type { EmployeeModel } from "@/generated/prisma/models/Employee";
+import type { NamedEmployee } from "@/lib/employees";
 import { LEAVE_LABEL, formatDate, formatDateRange } from "@/lib/format";
 
 type DecidedRequest = LeaveRequestModel & {
-  employee: EmployeeModel;
+  employee: NamedEmployee;
   leaveType: LeaveTypeModel;
   days: LeaveRequestDayModel[];
 };
