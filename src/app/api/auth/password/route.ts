@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { createSessionToken, getSession, setSessionCookie } from "@/lib/auth";
+import { createSessionToken, getSession, revokeAllSessions, setSessionCookie } from "@/lib/auth";
 
 export const MIN_PASSWORD_LENGTH = 10;
 
@@ -48,15 +48,16 @@ export async function POST(request: Request) {
     data: { passwordHash: await bcrypt.hash(newPassword, 10), mustChangePassword: false },
   });
 
-  // Re-issue this device's cookie so the person stays signed in. Sessions on
-  // other devices keep working until their token expires - see the note in the
-  // README about what it would take to revoke them immediately.
+  // Sign out every other device (a stolen session included), then re-issue this
+  // device's cookie with the new version so the person stays signed in here.
+  const sv = await revokeAllSessions(employee.id);
   await setSessionCookie(
     await createSessionToken({
       employeeId: employee.id,
       role: employee.role,
       employeeCode: employee.employeeCode,
       name: employee.name,
+      sv,
     })
   );
 

@@ -21,6 +21,8 @@ export type SessionPayload = {
   name: string;
   /** Set while the person is still on an admin-issued one-time password. */
   mustChangePassword?: boolean;
+  /** Must match the person's sessionVersion in the database, or the session is dead. */
+  sv?: number;
   /** Set by getSession from the database, never stored in the cookie. */
   needsOnboarding?: boolean;
 };
@@ -67,9 +69,20 @@ export async function getSession(): Promise<SessionPayload | null> {
   // A deleted (exited) account loses access immediately, even with a cookie still valid.
   const employee = await prisma.employee.findUnique({
     where: { id: session.employeeId },
-    select: { status: true, role: true, employeeCode: true, name: true, mustChangePassword: true, onboardedAt: true },
+    select: {
+      status: true,
+      role: true,
+      employeeCode: true,
+      name: true,
+      mustChangePassword: true,
+      onboardedAt: true,
+      sessionVersion: true,
+    },
   });
   if (employee?.status !== "active") return null;
+  // Signed out everywhere since this token was issued (password change, reset or sign-out).
+  // Tokens from before versions existed carry none and count as 0.
+  if ((session.sv ?? 0) !== employee.sessionVersion) return null;
   // An admin reset the password after this session began: sign it out, so the person
   // has to sign in with the new one-time password.
   if (employee.mustChangePassword && !session.mustChangePassword) return null;
@@ -82,6 +95,16 @@ export async function getSession(): Promise<SessionPayload | null> {
     mustChangePassword: employee.mustChangePassword,
     needsOnboarding: employee.onboardedAt === null,
   };
+}
+
+/** Ends every session the person has, on every device. Returns the new version. */
+export async function revokeAllSessions(employeeId: string): Promise<number> {
+  const updated = await prisma.employee.update({
+    where: { id: employeeId },
+    data: { sessionVersion: { increment: 1 } },
+    select: { sessionVersion: true },
+  });
+  return updated.sessionVersion;
 }
 
 export const SESSION_COOKIE_NAME = SESSION_COOKIE;

@@ -27,7 +27,14 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   const password = generatePassword();
   await prisma.employee.update({
     where: { id },
-    data: { passwordHash: await bcrypt.hash(password, 10), mustChangePassword: true },
+    data: {
+      passwordHash: await bcrypt.hash(password, 10),
+      mustChangePassword: true,
+      // Sign out every device, and lift any lock from failed sign-ins.
+      sessionVersion: { increment: 1 },
+      failedLogins: 0,
+      lockedUntil: null,
+    },
   });
 
   return NextResponse.json({ password });

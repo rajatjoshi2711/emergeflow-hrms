@@ -46,6 +46,11 @@ model Employee {
   status         EmployeeStatus @default(active)
   // True while the person still has the one-time password an admin shared with them.
   mustChangePassword Boolean    @default(false) @map("must_change_password")
+  // Every session token carries this number; bumping it signs out all of them.
+  sessionVersion     Int        @default(0) @map("session_version")
+  // Consecutive failed sign-ins, and when the temporary lock they triggered ends.
+  failedLogins       Int        @default(0) @map("failed_logins")
+  lockedUntil        DateTime?  @map("locked_until") @db.Timestamptz(3)
 
   // Filled in by the person on first sign-in. Null onboardedAt means the form is still due.
   phone            String?   @map("phone")
