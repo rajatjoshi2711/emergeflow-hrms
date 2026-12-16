@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { WfhRequestModel } from "@/generated/prisma/models/WfhRequest";
 import { formatDate } from "@/lib/format";
+import { todayInIndia } from "@/lib/today";
 
 const STATUS_BADGE: Record<string, string> = {
   pending: "ef-badge-warning",
@@ -13,15 +14,19 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return todayInIndia().toISOString().slice(0, 10);
 }
 
-/** Regular requests can be withdrawn while pending; menstrual ones while still upcoming. */
+/**
+ * Regular requests can be withdrawn while pending, or once approved until the day itself.
+ * Menstrual days can be cancelled up to and including the day.
+ */
 function canCancel(request: WfhRequestModel) {
+  const day = new Date(request.wfhDate).toISOString().slice(0, 10);
   if (request.kind === "menstrual") {
-    return request.status === "approved" && new Date(request.wfhDate).toISOString().slice(0, 10) >= todayIso();
+    return request.status === "approved" && day >= todayIso();
   }
-  return request.status === "pending";
+  return request.status === "pending" || (request.status === "approved" && day > todayIso());
 }
 
 /** The employee's own history. Only they see which days were menstrual WFH. */
@@ -29,10 +34,19 @@ export function WfhRequestList({ requests }: { requests: WfhRequestModel[] }) {
   const router = useRouter();
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
-  async function handleCancel(id: string) {
+  async function handleCancel(request: WfhRequestModel) {
+    const withdrawing = request.kind === "regular" && request.status === "approved";
+    if (withdrawing && !window.confirm("Withdraw this approved WFH? The day goes back to your balance.")) {
+      return;
+    }
+    const id = request.id;
     setCancellingId(id);
     try {
-      await fetch(`/api/wfh-requests/${id}/cancel`, { method: "POST" });
+      const response = await fetch(`/api/wfh-requests/${id}/cancel`, { method: "POST" });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        window.alert(data?.error ?? "Could not withdraw this WFH");
+      }
       router.refresh();
     } finally {
       setCancellingId(null);
@@ -72,11 +86,15 @@ export function WfhRequestList({ requests }: { requests: WfhRequestModel[] }) {
             <td className="text-right">
               {canCancel(request) && (
                 <button
-                  onClick={() => handleCancel(request.id)}
+                  onClick={() => handleCancel(request)}
                   disabled={cancellingId === request.id}
                   className="ef-btn ef-btn-secondary ef-btn-sm"
                 >
-                  {cancellingId === request.id ? "Cancelling..." : "Cancel"}
+                  {cancellingId === request.id
+                    ? "Withdrawing..."
+                    : request.kind === "regular" && request.status === "approved"
+                      ? "Withdraw"
+                      : "Cancel"}
                 </button>
               )}
             </td>

@@ -188,12 +188,16 @@ export async function notifyWfhDecided(requestId: string) {
   );
 }
 
-export async function notifyWfhCancelled(requestId: string) {
+export async function notifyWfhCancelled(requestId: string, wasApproved = false) {
   const request = await loadWfh(requestId);
   if (!request || request.kind !== "regular") return;
   await send(await approversFor(request.employee), {
-    title: `${request.employee.name} withdrew a WFH request`,
-    body: `${formatDate(request.wfhDate)}. No action needed.`,
+    title: wasApproved
+      ? `${request.employee.name} withdrew approved WFH`
+      : `${request.employee.name} withdrew a WFH request`,
+    body: wasApproved
+      ? `${formatDate(request.wfhDate)}. The day is back in their balance. No action needed.`
+      : `${formatDate(request.wfhDate)}. No action needed.`,
     link: "/admin",
   });
 }
