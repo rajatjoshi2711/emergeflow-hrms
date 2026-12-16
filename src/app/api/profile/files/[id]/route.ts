@@ -1,3 +1,4 @@
+import { fileResponseHeaders } from "@/lib/file-sniff";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -15,15 +16,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   });
   if (!file || !canViewProfile(session, file.employee)) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const safeName = file.fileName.replace(/[^\w.\- ]/g, "_");
-  const inline = file.mimeType === "application/pdf" || file.mimeType.startsWith("image/");
   return new NextResponse(new Uint8Array(file.data), {
-    headers: {
-      "Content-Type": file.mimeType,
-      "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${safeName}"`,
-      "Cache-Control": "private, no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
+    headers: fileResponseHeaders(file.mimeType, file.fileName, file.mimeType === "application/pdf" || file.mimeType.startsWith("image/")),
   });
 }
 

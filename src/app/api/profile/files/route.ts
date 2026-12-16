@@ -1,3 +1,4 @@
+import { contentMatchesType } from "@/lib/file-sniff";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -7,6 +8,9 @@ import { isRequiredDocument, MAX_PROFILE_FILE_BYTES, PROFILE_FILE_TYPES, type Pr
 const MAX_TITLE = 150;
 
 /** Uploads a file to the signed-in person's own profile. */
+/** Enough for any real training history, while stopping the database filling up. */
+const MAX_CERTIFICATIONS = 50;
+
 export async function POST(request: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
@@ -36,6 +40,18 @@ export async function POST(request: Request) {
     if (title.length > MAX_TITLE) return NextResponse.json({ error: `Keep the name under ${MAX_TITLE} characters` }, { status: 400 });
   }
 
+  if (kind === "certification") {
+    const count = await prisma.profileFile.count({ where: { employeeId: session.employeeId, kind: "certification" } });
+    if (count >= MAX_CERTIFICATIONS) {
+      return NextResponse.json({ error: `You can keep up to ${MAX_CERTIFICATIONS} certifications. Remove one first.` }, { status: 400 });
+    }
+  }
+
+  const bytes = Buffer.from(await file.arrayBuffer());
+  if (!contentMatchesType(bytes, file.type)) {
+    return NextResponse.json({ error: `The file's contents don't match its type. It must be ${rule.hint}` }, { status: 400 });
+  }
+
   const data = {
     employeeId: session.employeeId,
     kind,
@@ -44,7 +60,7 @@ export async function POST(request: Request) {
     fileName: file.name.slice(0, 200) || kind,
     mimeType: file.type,
     sizeBytes: file.size,
-    data: Buffer.from(await file.arrayBuffer()),
+    data: bytes,
   };
 
   try {

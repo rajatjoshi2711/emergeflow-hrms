@@ -110,6 +110,19 @@ export function menstrualAccrualPeriodStarts(joinDate: Date, today: Date): Date[
  * The days in a leave range that actually count as leave: weekends (Saturday and
  * Sunday) and fixed holidays are dropped. Dates are UTC date-only values.
  */
+/**
+ * Parses a YYYY-MM-DD calendar day as UTC midnight, the way every date is stored.
+ * Anything else (a timestamp, a timezone offset, 31 February) is rejected, so a stray
+ * time of day can't slip past exact-date checks or land on the wrong day.
+ */
+export function parseCalendarDate(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : null;
+}
+
 export function workingLeaveDates(dates: Date[], fixedHolidays: Date[]): Date[] {
   const holidayKeys = new Set(fixedHolidays.map((d) => d.toISOString().slice(0, 10)));
   return dates.filter((date) => {

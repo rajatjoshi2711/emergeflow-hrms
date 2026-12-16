@@ -1,3 +1,4 @@
+import { fileResponseHeaders } from "@/lib/file-sniff";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -12,15 +13,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const doc = await prisma.policyDocument.findUnique({ where: { id } });
   if (!doc) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const safeName = doc.fileName.replace(/[^\w.\- ]/g, "_");
-  const inline = doc.mimeType === "application/pdf" || doc.mimeType.startsWith("image/");
   return new NextResponse(new Uint8Array(doc.data), {
-    headers: {
-      "Content-Type": doc.mimeType,
-      "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${safeName}"`,
-      "Cache-Control": "private, no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
+    headers: fileResponseHeaders(doc.mimeType, doc.fileName, doc.mimeType === "application/pdf" || doc.mimeType.startsWith("image/")),
   });
 }
 

@@ -1,3 +1,4 @@
+import { contentMatchesType } from "@/lib/file-sniff";
 import { after, NextResponse } from "next/server";
 import { notifyPolicyPublished } from "@/lib/notifications";
 import { getSession } from "@/lib/auth";
@@ -30,13 +31,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "The file must be 4 MB or smaller" }, { status: 400 });
   }
 
+  const bytes = Buffer.from(await file.arrayBuffer());
+  if (!contentMatchesType(bytes, file.type)) {
+    return NextResponse.json({ error: "The file's contents don't match its type" }, { status: 400 });
+  }
+
   const doc = await prisma.policyDocument.create({
     data: {
       title,
       fileName: file.name.slice(0, 200) || "policy",
       mimeType: file.type,
       sizeBytes: file.size,
-      data: Buffer.from(await file.arrayBuffer()),
+      data: bytes,
       uploadedByName: session.name,
     },
     select: { id: true },

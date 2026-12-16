@@ -119,6 +119,7 @@ export function ReimbursementForm() {
         <textarea
           required
           rows={3}
+          maxLength={1000}
           value={details}
           onChange={(e) => setDetails(e.target.value)}
           className="ef-input"

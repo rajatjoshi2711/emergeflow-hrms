@@ -25,8 +25,36 @@ async function readSession(request: NextRequest): Promise<{ role: string; mustCh
   }
 }
 
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/**
+ * Refuses state-changing API calls that come from another site. The session cookie is
+ * SameSite=Lax, which already blocks most of these; this also covers browsers and
+ * same-site cases Lax misses. APIs still do their own session checks.
+ */
+function isCrossSiteWrite(request: NextRequest): boolean {
+  if (SAFE_METHODS.has(request.method)) return false;
+  const origin = request.headers.get("origin");
+  if (origin) {
+    try {
+      return new URL(origin).host !== request.nextUrl.host;
+    } catch {
+      return true;
+    }
+  }
+  // No Origin header: fall back to the browser's own judgement, when it sends one.
+  return request.headers.get("sec-fetch-site") === "cross-site";
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (pathname.startsWith("/api/")) {
+    if (isCrossSiteWrite(request)) {
+      return NextResponse.json({ error: "Cross-site request refused" }, { status: 403 });
+    }
+    return NextResponse.next();
+  }
   const session = await readSession(request);
 
   if (!session) {
@@ -65,5 +93,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/hr/:path*", "/employee/:path*", "/account/:path*", "/onboarding/:path*"],
+  matcher: ["/api/:path*", "/admin/:path*", "/hr/:path*", "/employee/:path*", "/account/:path*", "/onboarding/:path*"],
 };

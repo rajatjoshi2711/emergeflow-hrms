@@ -6,7 +6,13 @@ import { getSession } from "@/lib/auth";
 
 type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 import { LEAVE_LABEL } from "@/lib/format";
-import { MAX_PAST_LEAVE_DAYS, clashingLeaveDays, earliestLeaveDate, workingLeaveDates } from "@/lib/leave-rules";
+import {
+  MAX_PAST_LEAVE_DAYS,
+  clashingLeaveDays,
+  earliestLeaveDate,
+  parseCalendarDate,
+  workingLeaveDates,
+} from "@/lib/leave-rules";
 import { formatDate } from "@/lib/format";
 import { LEAVE_TYPE_ID, dayAmount, enumerateDates, getLeaveBalance } from "@/lib/leave";
 
@@ -58,10 +64,10 @@ async function createRequest(request: Request, session: Session, prisma: Db) {
   }
 
   const { leaveCode, dayPart, reason } = parsed.data;
-  const startDate = new Date(parsed.data.startDate);
-  const endDate = new Date(parsed.data.endDate);
+  const startDate = parseCalendarDate(parsed.data.startDate);
+  const endDate = parseCalendarDate(parsed.data.endDate);
 
-  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || startDate > endDate) {
+  if (!startDate || !endDate || startDate > endDate) {
     return NextResponse.json({ error: "Invalid date range" }, { status: 400 });
   }
 

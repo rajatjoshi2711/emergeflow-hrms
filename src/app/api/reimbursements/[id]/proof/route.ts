@@ -1,3 +1,4 @@
+import { fileResponseHeaders } from "@/lib/file-sniff";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -18,13 +19,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const safeName = proof.fileName.replace(/[^\w.\- ]/g, "_");
   return new NextResponse(new Uint8Array(proof.data), {
-    headers: {
-      "Content-Type": proof.mimeType,
-      "Content-Disposition": `inline; filename="${safeName}"`,
-      "Cache-Control": "private, no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
+    headers: fileResponseHeaders(proof.mimeType, proof.fileName, true),
   });
 }

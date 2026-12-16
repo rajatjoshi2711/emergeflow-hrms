@@ -1,3 +1,4 @@
+import { contentMatchesType } from "@/lib/file-sniff";
 import { after, NextResponse } from "next/server";
 import { notifyClaimSubmitted } from "@/lib/notifications";
 import { getSession } from "@/lib/auth";
@@ -12,6 +13,8 @@ function startOfTodayUtc(): Date {
 }
 
 /** Raises a reimbursement claim. Sent as a form, since it can carry a proof file. */
+const MAX_DETAILS_LENGTH = 1000;
+
 export async function POST(request: Request) {
   const session = await getSession();
   if (!session) {
@@ -44,6 +47,9 @@ export async function POST(request: Request) {
   if (!details) {
     return NextResponse.json({ error: "Enter the transaction details" }, { status: 400 });
   }
+  if (details.length > MAX_DETAILS_LENGTH) {
+    return NextResponse.json({ error: `Keep the details under ${MAX_DETAILS_LENGTH} characters` }, { status: 400 });
+  }
 
   const file = proof instanceof File && proof.size > 0 ? proof : null;
   if (!file && !physicalReceipt) {
@@ -60,6 +66,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "The proof must be 4 MB or smaller" }, { status: 400 });
     }
   }
+  const proofBytes = file ? Buffer.from(await file.arrayBuffer()) : null;
+  if (file && proofBytes && !contentMatchesType(proofBytes, file.type)) {
+    return NextResponse.json({ error: "The proof's contents don't match its file type" }, { status: 400 });
+  }
 
   const estimatedSettlementDate = await estimatedSettlementFor(new Date());
 
@@ -71,14 +81,14 @@ export async function POST(request: Request) {
       details,
       physicalReceipt,
       estimatedSettlementDate,
-      ...(file
+      ...(file && proofBytes
         ? {
             proof: {
               create: {
                 fileName: file.name.slice(0, 200) || "proof",
                 mimeType: file.type,
                 sizeBytes: file.size,
-                data: Buffer.from(await file.arrayBuffer()),
+                data: proofBytes,
               },
             },
           }

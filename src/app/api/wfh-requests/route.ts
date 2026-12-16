@@ -6,7 +6,7 @@ import { getSession } from "@/lib/auth";
 
 type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 import { getMenstrualWfhBalance, getWfhBalance } from "@/lib/leave";
-import { monthBounds } from "@/lib/leave-rules";
+import { monthBounds, parseCalendarDate, workingLeaveDates } from "@/lib/leave-rules";
 
 const WFH_REASON_MAX_LENGTH = 500;
 // Stored instead of asking: nobody should have to explain a menstrual day.
@@ -55,9 +55,18 @@ async function createRequest(request: Request, session: Session, prisma: Db) {
     );
   }
 
-  const wfhDate = new Date(parsed.data.wfhDate);
-  if (Number.isNaN(wfhDate.getTime())) {
+  const wfhDate = parseCalendarDate(parsed.data.wfhDate);
+  if (!wfhDate) {
     return NextResponse.json({ error: "Invalid date" }, { status: 400 });
+  }
+
+  // WFH only makes sense on a working day.
+  const fixedHolidays = await prisma.holiday.findMany({
+    where: { applicableYear: wfhDate.getUTCFullYear(), holidayType: "fixed" },
+    select: { holidayDate: true },
+  });
+  if (workingLeaveDates([wfhDate], fixedHolidays.map((h) => h.holidayDate)).length === 0) {
+    return NextResponse.json({ error: "That day is a weekend or a holiday, so there's no need to work from home" }, { status: 400 });
   }
 
   const alreadyBooked = await prisma.wfhRequest.findFirst({

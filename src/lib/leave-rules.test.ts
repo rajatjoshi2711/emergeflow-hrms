@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  parseCalendarDate,
   hasFloatingNotice,
   earliestLeaveDate,
   clashingLeaveDays,
@@ -260,5 +261,17 @@ describe("hasFloatingNotice", () => {
   });
   it("rejects one six days away", () => {
     expect(hasFloatingNotice(new Date("2026-12-17T00:00:00.000Z"), today)).toBe(false);
+  });
+});
+
+describe("parseCalendarDate", () => {
+  it("parses a calendar day as UTC midnight", () => {
+    expect(parseCalendarDate("2026-12-15")?.toISOString()).toBe("2026-12-15T00:00:00.000Z");
+  });
+  it("rejects timestamps, offsets and impossible days", () => {
+    expect(parseCalendarDate("2026-12-15T10:00:00Z")).toBeNull();
+    expect(parseCalendarDate("2026-12-15+05:30")).toBeNull();
+    expect(parseCalendarDate("2026-02-31")).toBeNull();
+    expect(parseCalendarDate("")).toBeNull();
   });
 });
