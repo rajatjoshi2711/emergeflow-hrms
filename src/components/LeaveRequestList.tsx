@@ -1,5 +1,6 @@
 "use client";
 
+import { todayInIndia } from "@/lib/today";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { LeaveRequestModel } from "@/generated/prisma/models/LeaveRequest";
@@ -29,10 +30,28 @@ export function LeaveRequestList({
   const router = useRouter();
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
-  async function handleCancel(id: string) {
+  // Approved leave can be withdrawn until its first day (India time, like the server).
+  const todayMs = todayInIndia().getTime();
+  const canWithdraw = (request: LeaveRequestWithDetails) =>
+    request.status === "pending" ||
+    (request.status === "approved" &&
+      Math.min(...request.days.map((d) => new Date(d.leaveDate).getTime())) > todayMs);
+
+  async function handleCancel(request: LeaveRequestWithDetails) {
+    if (
+      request.status === "approved" &&
+      !window.confirm("Withdraw this approved leave? The days go back to your balance.")
+    ) {
+      return;
+    }
+    const id = request.id;
     setCancellingId(id);
     try {
-      await fetch(`/api/leave-requests/${id}/cancel`, { method: "POST" });
+      const response = await fetch(`/api/leave-requests/${id}/cancel`, { method: "POST" });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        window.alert(data?.error ?? "Could not withdraw this leave");
+      }
       router.refresh();
     } finally {
       setCancellingId(null);
@@ -73,13 +92,17 @@ export function LeaveRequestList({
             </td>
             <td className="ef-caption whitespace-nowrap">{formatDate(request.requestedAt)}</td>
             <td className="text-right">
-              {request.status === "pending" && (
+              {canWithdraw(request) && (
                 <button
-                  onClick={() => handleCancel(request.id)}
+                  onClick={() => handleCancel(request)}
                   disabled={cancellingId === request.id}
                   className="ef-btn ef-btn-secondary ef-btn-sm"
                 >
-                  {cancellingId === request.id ? "Cancelling..." : "Cancel"}
+                  {cancellingId === request.id
+                    ? "Withdrawing..."
+                    : request.status === "approved"
+                      ? "Withdraw"
+                      : "Cancel"}
                 </button>
               )}
             </td>

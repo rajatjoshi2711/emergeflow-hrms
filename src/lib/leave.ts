@@ -276,3 +276,58 @@ export async function rejectWfhRequest(requestId: string, adminId: string): Prom
   });
   return claimed.count === 1 ? { ok: true } : NO_LONGER_PENDING;
 }
+
+/**
+ * The employee withdraws their own leave. A pending request is simply cancelled. An
+ * approved one can be withdrawn until its first day, and its days go back to the balance.
+ */
+export async function withdrawLeaveRequest(
+  requestId: string,
+  employeeId: string,
+  today: Date
+): Promise<LeaveDecisionResult & { wasApproved?: boolean }> {
+  const request = await prisma.leaveRequest.findUnique({ where: { id: requestId }, include: { days: true } });
+  if (!request || request.employeeId !== employeeId) return { ok: false, status: 404, error: "Request not found" };
+
+  return withEmployeeLock(employeeId, async (tx) => {
+    // Conditional updates, so a withdrawal racing an approval can't strand the debit.
+    const pending = await tx.leaveRequest.updateMany({
+      where: { id: requestId, status: "pending" },
+      data: { status: "cancelled", decidedAt: new Date() },
+    });
+    if (pending.count === 1) return { ok: true, wasApproved: false } as const;
+
+    const firstDay = Math.min(...request.days.map((d) => d.leaveDate.getTime()));
+    if (firstDay <= today.getTime()) {
+      return { ok: false, status: 400, error: "Leave can only be withdrawn before its first day" } as const;
+    }
+
+    const approved = await tx.leaveRequest.updateMany({
+      where: { id: requestId, status: "approved" },
+      data: { status: "cancelled", decidedAt: new Date() },
+    });
+    if (approved.count === 0) {
+      return { ok: false, status: 409, error: "Only pending or upcoming approved leave can be withdrawn" } as const;
+    }
+
+    // Undo exactly what approval did: an adjustment in the ledger, and "used" back down.
+    const year = request.days[0].leaveDate.getUTCFullYear();
+    const amount = request.days.reduce((sum, day) => sum + dayAmount(day.dayPart), 0);
+    await tx.leaveLedgerEntry.create({
+      data: {
+        employeeId,
+        leaveTypeId: request.leaveTypeId,
+        entryType: "adjustment",
+        amount,
+        effectiveDate: new Date(),
+        reason: `Withdrew approved leave request ${requestId}`,
+        createdById: employeeId,
+      },
+    });
+    await tx.leaveBalance.update({
+      where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId: request.leaveTypeId, year } },
+      data: { used: { decrement: amount } },
+    });
+    return { ok: true, wasApproved: true } as const;
+  });
+}

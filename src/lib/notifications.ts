@@ -120,12 +120,16 @@ export async function notifyLeaveDecided(requestId: string) {
   );
 }
 
-export async function notifyLeaveCancelled(requestId: string) {
+export async function notifyLeaveCancelled(requestId: string, wasApproved = false) {
   const request = await loadLeave(requestId);
   if (!request) return;
   await send(await approversFor(request.employee), {
-    title: `${request.employee.name} withdrew a leave request`,
-    body: `${leaveSummary(request)}. No action needed.`,
+    title: wasApproved
+      ? `${request.employee.name} withdrew approved leave`
+      : `${request.employee.name} withdrew a leave request`,
+    body: wasApproved
+      ? `${leaveSummary(request)}. The days are back in their balance. No action needed.`
+      : `${leaveSummary(request)}. No action needed.`,
     link: "/admin",
   });
 }
