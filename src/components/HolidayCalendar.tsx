@@ -1,5 +1,6 @@
 "use client";
 
+import { todayInIndia } from "@/lib/today";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { HolidayModel } from "@/generated/prisma/models/Holiday";
@@ -35,8 +36,7 @@ export function HolidayCalendar({
   const [error, setError] = useState<string | null>(null);
   const statusById = new Map(selections.map((s) => [s.holidayId, s.status]));
   const activeCount = selections.filter((s) => s.status === "pending" || s.status === "approved").length;
-  const now = new Date();
-  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const today = todayInIndia();
 
   async function toggle(holidayId: string, selected: boolean) {
     const holiday = floatingHolidays.find((h) => h.id === holidayId);

@@ -1,3 +1,4 @@
+import { todayInIndia } from "@/lib/today";
 import { contentMatchesType } from "@/lib/file-sniff";
 import { after, NextResponse } from "next/server";
 import { notifyClaimSubmitted } from "@/lib/notifications";
@@ -8,8 +9,7 @@ import { estimatedSettlementFor } from "@/lib/reimbursements";
 import { ALLOWED_PROOF_TYPES, MAX_PROOF_BYTES } from "@/lib/reimbursement-rules";
 
 function startOfTodayUtc(): Date {
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  return todayInIndia();
 }
 
 /** Raises a reimbursement claim. Sent as a form, since it can carry a proof file. */

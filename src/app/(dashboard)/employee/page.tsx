@@ -1,3 +1,4 @@
+import { currentYearInIndia, todayInIndia } from "@/lib/today";
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -13,7 +14,7 @@ export default async function EmployeeOverview() {
   const session = await getSession();
   if (!session) return null;
 
-  const year = new Date().getFullYear();
+  const year = currentYearInIndia();
   const today = new Date(new Date().toISOString().slice(0, 10));
 
   const [employee, plannedBalance, unplannedBalance, wfhBalance, recentRequests, holidays] = await Promise.all([
@@ -33,7 +34,7 @@ export default async function EmployeeOverview() {
     getHolidaysForYear(year),
   ]);
 
-  const menstrual = employee.gender === "female" ? await getMenstrualWfhBalance(session.employeeId, new Date()) : null;
+  const menstrual = employee.gender === "female" ? await getMenstrualWfhBalance(session.employeeId, todayInIndia()) : null;
   const accrual = LEAVE_ACCRUAL[employee.employmentType];
   const leaveCadence =
     accrual.cadence === "quarterly"

@@ -1,3 +1,4 @@
+import { todayInIndia } from "@/lib/today";
 import { prisma, withEmployeeLock, type Db } from "@/lib/db";
 import { canDecideFor } from "@/lib/leave";
 import { FLOATING_MIN_NOTICE_DAYS, hasFloatingNotice } from "@/lib/leave-rules";
@@ -25,8 +26,7 @@ export type FloatingSelectionResult =
   | { ok: false; status: number; error: string };
 
 function startOfTodayUtc(): Date {
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  return todayInIndia();
 }
 
 /**
@@ -36,22 +36,28 @@ function startOfTodayUtc(): Date {
 export async function selectFloatingHoliday(
   employeeId: string,
   holidayId: string,
-  year: number
+  currentYear: number
 ): Promise<FloatingSelectionResult> {
   // Under the per-employee lock, so two picks at once can't both fit under the cap.
-  return withEmployeeLock(employeeId, (tx) => selectFloatingHolidayLocked(employeeId, holidayId, year, tx));
+  return withEmployeeLock(employeeId, (tx) => selectFloatingHolidayLocked(employeeId, holidayId, currentYear, tx));
 }
 
 async function selectFloatingHolidayLocked(
   employeeId: string,
   holidayId: string,
-  year: number,
+  currentYear: number,
   prisma: Db
 ): Promise<FloatingSelectionResult> {
   const holiday = await prisma.holiday.findUnique({ where: { id: holidayId } });
-  if (!holiday || holiday.holidayType !== "floating" || holiday.applicableYear !== year) {
-    return { ok: false, status: 404, error: "Floating holiday not found for this year" };
+  // This year's or next year's: early-January days need their week's notice in December.
+  if (
+    !holiday ||
+    holiday.holidayType !== "floating" ||
+    (holiday.applicableYear !== currentYear && holiday.applicableYear !== currentYear + 1)
+  ) {
+    return { ok: false, status: 404, error: "Floating holiday not found" };
   }
+  const year = holiday.applicableYear;
 
   if (!hasFloatingNotice(holiday.holidayDate, startOfTodayUtc())) {
     return {

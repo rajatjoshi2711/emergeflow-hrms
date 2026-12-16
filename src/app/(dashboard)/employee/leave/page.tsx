@@ -1,3 +1,4 @@
+import { currentYearInIndia } from "@/lib/today";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { LEAVE_TYPE_ID, getLeaveBalance } from "@/lib/leave";
@@ -9,7 +10,7 @@ export default async function LeavePage() {
   const session = await getSession();
   if (!session) return null;
 
-  const year = new Date().getFullYear();
+  const year = currentYearInIndia();
   const [planned, unplanned, unpaid, requests, fixedHolidays] = await Promise.all([
     getLeaveBalance(session.employeeId, LEAVE_TYPE_ID.planned, year),
     getLeaveBalance(session.employeeId, LEAVE_TYPE_ID.unplanned, year),

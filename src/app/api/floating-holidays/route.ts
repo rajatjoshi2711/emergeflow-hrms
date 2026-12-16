@@ -3,6 +3,7 @@ import { notifyFloatingSubmitted } from "@/lib/notifications";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { selectFloatingHoliday } from "@/lib/holidays";
+import { currentYearInIndia } from "@/lib/today";
 
 const selectSchema = z.object({ holidayId: z.string() });
 
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const year = new Date().getFullYear();
+  const year = currentYearInIndia();
   const result = await selectFloatingHoliday(session.employeeId, parsed.data.holidayId, year);
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });

@@ -1,5 +1,6 @@
 "use client";
 
+import { todayInIndia } from "@/lib/today";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LEAVE_LABEL, formatDate } from "@/lib/format";
@@ -43,12 +44,9 @@ export function LeaveRequestForm({ fixedHolidays }: { fixedHolidays: FixedHolida
 
   const isSingleDay = startDate !== "" && startDate === endDate;
 
-  // Same as the server: today is a UTC calendar day. Casual leave can't be in the
+  // Same as the server: today is India's calendar day. Casual leave can't be in the
   // past at all; sick leave and leave without pay go back at most 15 days.
-  const now = new Date();
-  const todayIso = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
-    .toISOString()
-    .slice(0, 10);
+  const todayIso = todayInIndia().toISOString().slice(0, 10);
   const earliestIso = earliestLeaveDate(new Date(`${todayIso}T00:00:00.000Z`)).toISOString().slice(0, 10);
   const minDate = leaveCode === "planned" ? todayIso : earliestIso;
   const tooEarly = startDate !== "" && startDate < minDate;

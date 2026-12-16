@@ -1,3 +1,4 @@
+import { todayInIndia } from "@/lib/today";
 import { after, NextResponse } from "next/server";
 import { notifyLeaveSubmitted } from "@/lib/notifications";
 import { z } from "zod";
@@ -25,8 +26,7 @@ const createRequestSchema = z.object({
 });
 
 function startOfToday(): Date {
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  return todayInIndia();
 }
 
 export async function GET() {

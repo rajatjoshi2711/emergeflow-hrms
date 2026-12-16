@@ -1,5 +1,6 @@
 "use client";
 
+import { todayInIndia } from "@/lib/today";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { ALLOWED_PROOF_TYPES, MAX_PROOF_BYTES } from "@/lib/reimbursement-rules";
@@ -16,8 +17,7 @@ export function ReimbursementForm() {
   const [estimate, setEstimate] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const now = new Date();
-  const todayIso = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString().slice(0, 10);
+  const todayIso = todayInIndia().toISOString().slice(0, 10);
 
   function pickFile(picked: File | null) {
     setError(null);

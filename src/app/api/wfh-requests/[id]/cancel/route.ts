@@ -1,3 +1,4 @@
+import { todayInIndia } from "@/lib/today";
 import { after, NextResponse } from "next/server";
 import { notifyWfhCancelled } from "@/lib/notifications";
 import { prisma, withEmployeeLock } from "@/lib/db";
@@ -22,7 +23,7 @@ export async function POST(
     // Menstrual days are approved on booking, so "pending" never applies. An
     // upcoming one can still be cancelled, and the day goes back to the balance.
     const now = new Date();
-    const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const today = todayInIndia(now);
     if (existing.status !== "approved" || existing.wfhDate.getTime() < today.getTime()) {
       return NextResponse.json({ error: "Only upcoming menstrual WFH days can be cancelled" }, { status: 400 });
     }

@@ -1,3 +1,4 @@
+import { todayInIndia } from "@/lib/today";
 import { requirePageRole } from "@/lib/page-access";
 import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -9,7 +10,7 @@ function parseMonth(value: string | undefined): { year: number; month: number } 
     const month = Number(match[2]);
     if (month >= 1 && month <= 12) return { year: Number(match[1]), month };
   }
-  const now = new Date();
+  const now = todayInIndia();
   return { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1 };
 }
 

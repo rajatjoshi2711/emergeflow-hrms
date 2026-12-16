@@ -1,3 +1,4 @@
+import { todayInIndia } from "@/lib/today";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getMenstrualWfhBalance, getWfhBalance } from "@/lib/leave";
@@ -12,8 +13,8 @@ export default async function WfhPage() {
   const session = await getSession();
   if (!session) return null;
 
-  const now = new Date();
-  const year = now.getFullYear();
+  const now = todayInIndia();
+  const year = now.getUTCFullYear();
   const [employee, balance, requests] = await Promise.all([
     prisma.employee.findUniqueOrThrow({ where: { id: session.employeeId } }),
     getWfhBalance(session.employeeId, year),

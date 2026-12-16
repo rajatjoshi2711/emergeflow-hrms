@@ -1,3 +1,4 @@
+import { todayInIndia } from "@/lib/today";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
@@ -119,7 +120,7 @@ export async function createEmployee(input: CreateEmployeeInput): Promise<Create
 
   // Credit this month's menstrual WFH now rather than at the next monthly run,
   // since anything owed for the joining month would lapse before then.
-  await creditMenstrualWfh(employee, new Date());
+  await creditMenstrualWfh(employee, todayInIndia());
 
   return { ok: true, employee, password, generated };
 }

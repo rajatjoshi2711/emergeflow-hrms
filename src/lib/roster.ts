@@ -1,5 +1,5 @@
+import { todayInIndia } from "@/lib/today";
 import { prisma } from "@/lib/db";
-import { toUtcDateOnly } from "@/lib/leave-rules";
 import type { EmploymentType, Role } from "@/generated/prisma/enums";
 
 
@@ -11,7 +11,7 @@ export type RosterEntry = {
 };
 
 export async function getTodayRoster(): Promise<RosterEntry[]> {
-  const today = toUtcDateOnly(new Date());
+  const today = todayInIndia();
 
   const [employees, onLeaveDays, onWfh] = await Promise.all([
     prisma.employee.findMany({
