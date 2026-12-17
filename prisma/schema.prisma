@@ -95,6 +95,8 @@ enum LeaveCode {
   unplanned
   // Leave without pay: no balance, no limit, never accrued or lapsed.
   unpaid
+  // Half of last year's unused Casual + Sick, credited on 1 January. Lapses on 31 December.
+  carried_forward
 }
 
 // Accrual cadence (quarterly for full-time, monthly for interns) is derived

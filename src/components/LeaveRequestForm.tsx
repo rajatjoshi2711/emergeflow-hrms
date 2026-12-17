@@ -31,9 +31,16 @@ function shortDate(iso: string): string {
   return formatDate(`${iso}T00:00:00.000Z`);
 }
 
-export function LeaveRequestForm({ fixedHolidays }: { fixedHolidays: FixedHoliday[] }) {
+export function LeaveRequestForm({
+  fixedHolidays,
+  carriedForwardAvailable,
+}: {
+  fixedHolidays: FixedHoliday[];
+  /** Days of carried-forward leave left. The option only shows when there are some. */
+  carriedForwardAvailable: number;
+}) {
   const router = useRouter();
-  const [leaveCode, setLeaveCode] = useState<"planned" | "unplanned" | "unpaid">("planned");
+  const [leaveCode, setLeaveCode] = useState<"planned" | "unplanned" | "unpaid" | "carried_forward">("planned");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [dayPart, setDayPart] = useState<"full" | "first_half" | "second_half">("full");
@@ -48,7 +55,7 @@ export function LeaveRequestForm({ fixedHolidays }: { fixedHolidays: FixedHolida
   // past at all; sick leave and leave without pay go back at most 15 days.
   const todayIso = todayInIndia().toISOString().slice(0, 10);
   const earliestIso = earliestLeaveDate(new Date(`${todayIso}T00:00:00.000Z`)).toISOString().slice(0, 10);
-  const minDate = leaveCode === "planned" ? todayIso : earliestIso;
+  const minDate = leaveCode === "planned" || leaveCode === "carried_forward" ? todayIso : earliestIso;
   const tooEarly = startDate !== "" && startDate < minDate;
 
   // Same rule as the server: weekends and fixed holidays are not counted.
@@ -122,6 +129,9 @@ export function LeaveRequestForm({ fixedHolidays }: { fixedHolidays: FixedHolida
         >
           <option value="planned">Casual</option>
           <option value="unplanned">Sick</option>
+          {carriedForwardAvailable > 0 && (
+            <option value="carried_forward">Carried forward ({carriedForwardAvailable} left)</option>
+          )}
           <option value="unpaid">Leave without pay</option>
         </select>
       </label>
@@ -159,8 +169,8 @@ export function LeaveRequestForm({ fixedHolidays }: { fixedHolidays: FixedHolida
           style={{ background: "var(--danger-soft)", borderColor: "var(--danger)" }}
           role="alert"
         >
-          {leaveCode === "planned"
-            ? "Casual leave can't be applied for past dates."
+          {leaveCode === "planned" || leaveCode === "carried_forward"
+            ? `${LEAVE_LABEL[leaveCode]} leave can't be applied for past dates.`
             : `Leave can only be applied up to ${MAX_PAST_LEAVE_DAYS} days in the past. The earliest date you can pick is ${formatDate(`${earliestIso}T00:00:00.000Z`)}.`}
         </div>
       )}
@@ -237,7 +247,9 @@ export function LeaveRequestForm({ fixedHolidays }: { fixedHolidays: FixedHolida
           ? `Sick leave can be filed for past dates, up to ${MAX_PAST_LEAVE_DAYS} days back.`
           : leaveCode === "unpaid"
             ? `Unpaid, with no limit and no balance to draw from. Still needs your approver's sign-off, and can be filed up to ${MAX_PAST_LEAVE_DAYS} days in the past.`
-            : "Casual leave must be for today or later."}
+            : leaveCode === "carried_forward"
+              ? "Last year's carried-forward leave. Must be for today or later, and lapses on 31 December."
+              : "Casual leave must be for today or later."}
       </p>
 
       {error && (

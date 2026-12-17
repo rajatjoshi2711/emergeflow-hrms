@@ -15,10 +15,11 @@ import {
   workingLeaveDates,
 } from "@/lib/leave-rules";
 import { formatDate } from "@/lib/format";
+import { consecutiveAwayError } from "@/lib/away-days";
 import { LEAVE_TYPE_ID, dayAmount, enumerateDates, getLeaveBalance } from "@/lib/leave";
 
 const createRequestSchema = z.object({
-  leaveCode: z.enum(["planned", "unplanned", "unpaid"]),
+  leaveCode: z.enum(["planned", "unplanned", "unpaid", "carried_forward"]),
   startDate: z.string(),
   endDate: z.string(),
   dayPart: z.enum(["full", "first_half", "second_half"]).default("full"),
@@ -152,9 +153,10 @@ async function createRequest(request: Request, session: Session, prisma: Db) {
   }
   const isRetroactive = dates.some((date) => date.getTime() < today.getTime());
 
-  if (leaveCode === "planned" && isRetroactive) {
+  // Carried-forward leave is planned leave too, so the same no-past-dates rule applies.
+  if ((leaveCode === "planned" || leaveCode === "carried_forward") && isRetroactive) {
     return NextResponse.json(
-      { error: "Casual leave can't be requested for past dates" },
+      { error: `${LEAVE_LABEL[leaveCode]} leave can't be requested for past dates` },
       { status: 400 }
     );
   }
@@ -170,6 +172,11 @@ async function createRequest(request: Request, session: Session, prisma: Db) {
       { error: `Only ${balance.available} ${LEAVE_LABEL[leaveCode].toLowerCase()} leave day(s) available this year` },
       { status: 400 }
     );
+  }
+
+  const awayError = await consecutiveAwayError(prisma, session.employeeId, dates, today);
+  if (awayError) {
+    return NextResponse.json({ error: awayError }, { status: 400 });
   }
 
   const leaveRequest = await prisma.leaveRequest.create({

@@ -3,7 +3,7 @@
 export const FULL_TIME_QUARTERLY_LEAVE_PER_TYPE = 2; // planned, and separately unplanned
 export const INTERN_MONTHLY_LEAVE_PER_TYPE = 1; // planned, and separately unplanned
 export const MONTHLY_WFH_CREDIT = 2; // every employee, regardless of employment type
-export const MONTHLY_MENSTRUAL_WFH_CREDIT = 2; // female employees and interns; lapses at month end
+export const MONTHLY_MENSTRUAL_WFH_CREDIT = 2; // female employees and interns; see menstrualWindow for lapsing
 
 const QUARTER_START_MONTHS = [0, 3, 6, 9]; // Jan, Apr, Jul, Oct
 
@@ -96,13 +96,37 @@ export function monthBounds(date: Date): { start: Date; end: Date } {
   return { start, end: nextPeriodStart(start, "monthly") };
 }
 
+/** [start, end) of the calendar quarter containing `date`. */
+export function quarterBounds(date: Date): { start: Date; end: Date } {
+  const start = periodStartFor(date, "quarterly");
+  return { start, end: nextPeriodStart(start, "quarterly") };
+}
+
 /**
- * Menstrual WFH is credited monthly and lapses at the end of the same month, so
- * only the current month is ever worth crediting. Anything owed for an earlier
- * month would have lapsed already. Empty if the employee has not joined yet.
+ * The leave and WFH policy revised for 2027 takes effect on this day: carried-forward
+ * leave, WFH lapsing quarterly, and the 5-day limit on consecutive days away.
+ */
+export const POLICY_2027_START = new Date(Date.UTC(2027, 0, 1));
+
+export function isPolicy2027(date: Date): boolean {
+  return date.getTime() >= POLICY_2027_START.getTime();
+}
+
+/**
+ * The period menstrual WFH days can be used in before they lapse: the calendar month
+ * until 2026, the calendar quarter from 2027.
+ */
+export function menstrualWindow(date: Date): { start: Date; end: Date } {
+  return isPolicy2027(date) ? quarterBounds(date) : monthBounds(date);
+}
+
+/**
+ * Menstrual WFH is credited monthly and lapses at the end of its window (see
+ * menstrualWindow), so only months inside the current window are worth crediting.
+ * Anything owed for earlier would have lapsed already. Empty if not joined yet.
  */
 export function menstrualAccrualPeriodStarts(joinDate: Date, today: Date): Date[] {
-  const { start } = monthBounds(today);
+  const { start } = menstrualWindow(today);
   return accrualPeriodStarts(joinDate, today, "monthly").filter((p) => p.getTime() >= start.getTime());
 }
 
@@ -168,4 +192,58 @@ export function hasFloatingNotice(holidayDate: Date, today: Date): boolean {
   const latest = new Date(today);
   latest.setUTCDate(latest.getUTCDate() + FLOATING_MIN_NOTICE_DAYS);
   return holidayDate.getTime() >= latest.getTime();
+}
+
+/** Share of last year's unused Casual + Sick leave that carries into the new year. */
+export const CARRY_FORWARD_SHARE = 0.5;
+
+/** Half of the unused total, rounded down to a half day: 7 unused carries 3.5, 3 carries 1.5. */
+export function carriedForwardAmount(unusedTotal: number): number {
+  if (unusedTotal <= 0) return 0;
+  return Math.floor(unusedTotal * CARRY_FORWARD_SHARE * 2) / 2;
+}
+
+/** Most working days in a row someone can be away (leave and WFH combined). */
+export const MAX_CONSECUTIVE_DAYS_AWAY = 5;
+/** Longer absences are allowed when requested at least this many months ahead. */
+export const LONG_ABSENCE_NOTICE_MONTHS = 2;
+
+function dayKey(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function addDays(date: Date, days: number): Date {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + days));
+}
+
+/** The earliest first day of a long absence that counts as requested far enough ahead. */
+export function longAbsenceNoticeDate(today: Date): Date {
+  return new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + LONG_ABSENCE_NOTICE_MONTHS, today.getUTCDate()));
+}
+
+/**
+ * The longest run of consecutive working days away that the new days would be part
+ * of, counting days already booked. Weekends and `daysOff` (holidays) neither count
+ * nor break a run, so Friday leave plus Monday WFH is two days in a row.
+ */
+export function longestRunAway(newDays: Date[], bookedDays: Date[], daysOff: Date[]): number {
+  const away = new Set([...newDays, ...bookedDays].map(dayKey));
+  const off = new Set(daysOff.map(dayKey));
+  const isWorkingDay = (d: Date) => d.getUTCDay() !== 0 && d.getUTCDay() !== 6 && !off.has(dayKey(d));
+
+  let longest = 0;
+  for (const day of newDays) {
+    let run = 1;
+    for (const step of [-1, 1]) {
+      let cursor = addDays(day, step);
+      // Bounded walk: a run longer than this is far over the limit anyway.
+      for (let i = 0; i < 60; i++, cursor = addDays(cursor, step)) {
+        if (!isWorkingDay(cursor)) continue;
+        if (!away.has(dayKey(cursor))) break;
+        run++;
+      }
+    }
+    longest = Math.max(longest, run);
+  }
+  return longest;
 }

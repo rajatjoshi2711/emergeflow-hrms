@@ -4,10 +4,11 @@ import { notifyWfhSubmitted } from "@/lib/notifications";
 import { z } from "zod";
 import { withEmployeeLock, type Db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { consecutiveAwayError } from "@/lib/away-days";
 
 type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 import { getMenstrualWfhBalance, getWfhBalance } from "@/lib/leave";
-import { monthBounds, parseCalendarDate, workingLeaveDates } from "@/lib/leave-rules";
+import { isPolicy2027, menstrualWindow, parseCalendarDate, workingLeaveDates } from "@/lib/leave-rules";
 
 const WFH_REASON_MAX_LENGTH = 500;
 // Stored instead of asking: nobody should have to explain a menstrual day.
@@ -78,21 +79,28 @@ async function createRequest(request: Request, session: Session, prisma: Db) {
 
   const today = startOfToday();
 
+  const awayError = await consecutiveAwayError(prisma, session.employeeId, [wfhDate], today);
+  if (awayError) {
+    return NextResponse.json({ error: awayError }, { status: 400 });
+  }
+
   if (parsed.data.kind === "menstrual") {
     const employee = await prisma.employee.findUnique({ where: { id: session.employeeId } });
     if (employee?.status !== "active" || employee.gender !== "female") {
       return NextResponse.json({ error: "Menstrual WFH is not available on your account" }, { status: 403 });
     }
 
-    // Days lapse at month end, so a day can only be taken in the month it belongs to.
-    const { start, end } = monthBounds(today);
+    // Days lapse at the end of their window (a month until 2026, a quarter from 2027),
+    // so a day can only be taken inside the current window.
+    const { start, end } = menstrualWindow(today);
+    const windowName = isPolicy2027(today) ? "quarter" : "month";
     if (wfhDate.getTime() < start.getTime() || wfhDate.getTime() >= end.getTime()) {
-      return NextResponse.json({ error: "Pick a day in the current month" }, { status: 400 });
+      return NextResponse.json({ error: `Pick a day in the current ${windowName}` }, { status: 400 });
     }
 
     const balance = await getMenstrualWfhBalance(session.employeeId, today, prisma);
     if (balance.available < 1) {
-      return NextResponse.json({ error: "No menstrual WFH days left this month" }, { status: 400 });
+      return NextResponse.json({ error: `No menstrual WFH days left this ${windowName}` }, { status: 400 });
     }
 
     // Auto-approved: recorded and debited in one step, with no approver.

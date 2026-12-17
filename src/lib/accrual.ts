@@ -5,7 +5,11 @@ import {
   MONTHLY_MENSTRUAL_WFH_CREDIT,
   MONTHLY_WFH_CREDIT,
   type Cadence,
+  POLICY_2027_START,
   accrualPeriodStarts,
+  carriedForwardAmount,
+  isPolicy2027,
+  periodStartFor,
   creditForPeriod,
   menstrualAccrualPeriodStarts,
   toUtcDateOnly,
@@ -201,7 +205,10 @@ export async function runYearEndLapse(today: Date) {
   for (const employee of employees) {
     lapsed += await withEmployeeLock(employee.id, async (tx) => {
       let written = 0;
-      for (const leaveTypeId of [LEAVE_TYPE_ID.planned, LEAVE_TYPE_ID.unplanned]) {
+      // Unused Casual + Sick, before lapsing, for next year's carried-forward leave.
+      let unusedCasualAndSick = 0;
+      // Carried-forward leave itself never carries again: whatever is left lapses.
+      for (const leaveTypeId of [LEAVE_TYPE_ID.planned, LEAVE_TYPE_ID.unplanned, LEAVE_TYPE_ID.carried_forward]) {
         const balance = await tx.leaveBalance.findUnique({
           where: { employeeId_leaveTypeId_year: { employeeId: employee.id, leaveTypeId, year } },
         });
@@ -211,6 +218,7 @@ export async function runYearEndLapse(today: Date) {
         const pending = await pendingAmount(employee.id, leaveTypeId, year, tx);
         const remaining = Number(balance.creditedTotal) - Number(balance.used) - Number(balance.lapsed) - pending;
         if (remaining <= 0) continue;
+        if (leaveTypeId !== LEAVE_TYPE_ID.carried_forward) unusedCasualAndSick += remaining;
         await tx.leaveLedgerEntry.create({
           data: {
             employeeId: employee.id,
@@ -224,6 +232,40 @@ export async function runYearEndLapse(today: Date) {
         await tx.leaveBalance.update({
           where: { employeeId_leaveTypeId_year: { employeeId: employee.id, leaveTypeId, year } },
           data: { lapsed: { increment: remaining } },
+        });
+        written++;
+      }
+
+      // From the year the 2027 policy starts, half the unused Casual + Sick total carries
+      // into next year as carried-forward leave. (2026 into 2027 is entered by hand.)
+      const carried = carriedForwardAmount(unusedCasualAndSick);
+      if (year >= POLICY_2027_START.getUTCFullYear() && carried > 0) {
+        const nextYearStart = new Date(Date.UTC(year + 1, 0, 1));
+        await tx.leaveLedgerEntry.create({
+          data: {
+            employeeId: employee.id,
+            leaveTypeId: LEAVE_TYPE_ID.carried_forward,
+            entryType: "credit",
+            amount: carried,
+            effectiveDate: nextYearStart,
+            reason: `Carried forward from ${year} (half of ${unusedCasualAndSick} unused days)`,
+          },
+        });
+        await tx.leaveBalance.upsert({
+          where: {
+            employeeId_leaveTypeId_year: {
+              employeeId: employee.id,
+              leaveTypeId: LEAVE_TYPE_ID.carried_forward,
+              year: year + 1,
+            },
+          },
+          update: { creditedTotal: { increment: carried } },
+          create: {
+            employeeId: employee.id,
+            leaveTypeId: LEAVE_TYPE_ID.carried_forward,
+            year: year + 1,
+            creditedTotal: carried,
+          },
         });
         written++;
       }
@@ -250,4 +292,63 @@ export async function runYearEndLapse(today: Date) {
     });
   }
   return { employeesProcessed: employees.length, lapseEntriesWritten: lapsed };
+}
+
+/**
+ * From 2027, unused regular WFH lapses at the end of each quarter. Runs daily with the
+ * accrual job (before it, so the new quarter's credits are never touched). Each quarter
+ * gets one lapse entry, even of 0 days, which marks it done so later runs skip it.
+ * Q4 needs nothing here: the year-end lapse already clears it.
+ */
+export async function runQuarterlyWfhLapse(today: Date) {
+  const day = toUtcDateOnly(today);
+  if (!isPolicy2027(day)) return { employeesProcessed: 0, lapseEntriesWritten: 0 };
+  const year = day.getUTCFullYear();
+  const quarterStarts = [3, 6, 9]
+    .map((month) => new Date(Date.UTC(year, month, 1)))
+    .filter((start) => start.getTime() <= periodStartFor(day, "quarterly").getTime());
+  if (quarterStarts.length === 0) return { employeesProcessed: 0, lapseEntriesWritten: 0 };
+
+  const employees = await prisma.employee.findMany({ where: { status: "active" }, select: { id: true } });
+  let written = 0;
+  for (const employee of employees) {
+    written += await withEmployeeLock(employee.id, async (tx) => {
+      let count = 0;
+      for (const quarterStart of quarterStarts) {
+        const done = await tx.wfhLedgerEntry.findFirst({
+          where: { employeeId: employee.id, kind: "regular", entryType: "lapse", effectiveDate: quarterStart },
+        });
+        if (done) continue;
+
+        // Only what was there before the quarter began lapses: credits dated in the new
+        // quarter (if accrual got there first) stay.
+        const balance = await getWfhBalance(employee.id, year, tx);
+        const newQuarterCredits = await tx.wfhLedgerEntry.aggregate({
+          where: { employeeId: employee.id, kind: "regular", entryType: "credit", effectiveDate: { gte: quarterStart } },
+          _sum: { amount: true },
+        });
+        const amount = Math.max(0, balance.available - Number(newQuarterCredits._sum.amount ?? 0));
+
+        await tx.wfhLedgerEntry.create({
+          data: {
+            employeeId: employee.id,
+            kind: "regular",
+            entryType: "lapse",
+            amount,
+            effectiveDate: quarterStart,
+            reason: "Quarter-end lapse",
+          },
+        });
+        if (amount > 0) {
+          await tx.wfhBalance.update({
+            where: { employeeId_year: { employeeId: employee.id, year } },
+            data: { lapsed: { increment: amount } },
+          });
+        }
+        count++;
+      }
+      return count;
+    });
+  }
+  return { employeesProcessed: employees.length, lapseEntriesWritten: written };
 }

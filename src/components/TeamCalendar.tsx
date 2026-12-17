@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { formatDate, LEAVE_LABEL } from "@/lib/format";
 
-export type EntryKind = "planned" | "unplanned" | "unpaid" | "wfh" | "wfh_menstrual";
+export type EntryKind = "planned" | "unplanned" | "unpaid" | "carried_forward" | "wfh" | "wfh_menstrual";
 
 export type CalendarEntry = {
   id: string;
@@ -23,10 +23,11 @@ const KIND_STYLE: Record<EntryKind, { label: string; color: string; soft: string
   planned: { label: LEAVE_LABEL.planned, color: "var(--blue-500)", soft: "var(--info-soft)" },
   unplanned: { label: LEAVE_LABEL.unplanned, color: "var(--danger)", soft: "var(--danger-soft)" },
   unpaid: { label: LEAVE_LABEL.unpaid, color: "var(--neutral-600)", soft: "var(--neutral-100)" },
+  carried_forward: { label: LEAVE_LABEL.carried_forward, color: "var(--blue-800)", soft: "var(--info-soft)" },
   wfh: { label: "WFH", color: "var(--green-600)", soft: "var(--success-soft)" },
   wfh_menstrual: { label: "Menstrual WFH", color: "var(--warning)", soft: "var(--warning-soft)" },
 };
-const KIND_ORDER: EntryKind[] = ["planned", "unplanned", "unpaid", "wfh", "wfh_menstrual"];
+const KIND_ORDER: EntryKind[] = ["planned", "carried_forward", "unplanned", "unpaid", "wfh", "wfh_menstrual"];
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const PART_LABEL = { full: "Full day", first_half: "First half", second_half: "Second half" };
 

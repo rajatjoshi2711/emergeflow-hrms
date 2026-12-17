@@ -1,7 +1,7 @@
 import { todayInIndia } from "@/lib/today";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { runLeaveAccrual, runMenstrualWfhAccrual, runWfhAccrual } from "@/lib/accrual";
+import { runLeaveAccrual, runMenstrualWfhAccrual, runQuarterlyWfhLapse, runWfhAccrual } from "@/lib/accrual";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 
 /**
@@ -17,9 +17,11 @@ export async function GET(request: NextRequest) {
   }
 
   const today = todayInIndia();
+  // Lapse the finished quarter before crediting the new one.
+  const wfhQuarterLapse = await runQuarterlyWfhLapse(today);
   const leave = await runLeaveAccrual(today);
   const wfh = await runWfhAccrual(today);
   const menstrualWfh = await runMenstrualWfhAccrual(today);
 
-  return NextResponse.json({ leave, wfh, menstrualWfh });
+  return NextResponse.json({ wfhQuarterLapse, leave, wfh, menstrualWfh });
 }

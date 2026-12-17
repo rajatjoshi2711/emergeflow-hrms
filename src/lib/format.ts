@@ -6,6 +6,7 @@ export const LEAVE_LABEL: Record<string, string> = {
   planned: "Casual",
   unplanned: "Sick",
   unpaid: "Leave without pay",
+  carried_forward: "Carried forward",
 };
 
 type DayLike = { leaveDate: Date; dayPart: string };

@@ -5,9 +5,16 @@ import { useRouter } from "next/navigation";
 
 const REASON_MAX_LENGTH = 500;
 
-type MenstrualOption = { available: number; minDate: string; maxDate: string };
+type MenstrualOption = { available: number; minDate: string; maxDate: string; period: "month" | "quarter" };
 
-export function WfhRequestForm({ menstrual }: { menstrual: MenstrualOption | null }) {
+export function WfhRequestForm({
+  menstrual,
+  quarterlyWfh,
+}: {
+  menstrual: MenstrualOption | null;
+  /** From 2027 regular WFH lapses at the end of each quarter. */
+  quarterlyWfh: boolean;
+}) {
   const router = useRouter();
   const [kind, setKind] = useState<"regular" | "menstrual">("regular");
   const [wfhDate, setWfhDate] = useState("");
@@ -68,7 +75,7 @@ export function WfhRequestForm({ menstrual }: { menstrual: MenstrualOption | nul
             className="ef-input"
           >
             <option value="regular">Work from home</option>
-            <option value="menstrual">Menstrual WFH ({menstrual.available} left this month)</option>
+            <option value="menstrual">Menstrual WFH ({menstrual.available} left this {menstrual.period})</option>
           </select>
         </label>
       )}
@@ -115,8 +122,10 @@ export function WfhRequestForm({ menstrual }: { menstrual: MenstrualOption | nul
 
       <p className="ef-caption">
         {isMenstrual
-          ? "Booked straight away, with no reason and no approval. Any day this month, including past days. Unused days lapse at month end. Your approver and the attendance view only see that you are working from home."
-          : "One day per request, today or later. Unused days carry over until 31 December."}
+          ? `Booked straight away, with no reason and no approval. Any day this ${menstrual?.period ?? "month"}, including past days. Unused days lapse at the end of the ${menstrual?.period ?? "month"}. Your approver and the attendance view only see that you are working from home.`
+          : quarterlyWfh
+            ? "One day per request, today or later. Unused days lapse at the end of each quarter."
+            : "One day per request, today or later. Unused days carry over until 31 December."}
       </p>
 
       {error && (

@@ -1,3 +1,4 @@
+import { isPolicy2027 } from "@/lib/leave-rules";
 import { currentYearInIndia, todayInIndia } from "@/lib/today";
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
@@ -34,6 +35,7 @@ export default async function EmployeeOverview() {
     getHolidaysForYear(year),
   ]);
 
+  const carriedBalance = await getLeaveBalance(session.employeeId, LEAVE_TYPE_ID.carried_forward, year);
   const menstrual = employee.gender === "female" ? await getMenstrualWfhBalance(session.employeeId, todayInIndia()) : null;
   const accrual = LEAVE_ACCRUAL[employee.employmentType];
   const leaveCadence =
@@ -46,7 +48,7 @@ export default async function EmployeeOverview() {
     <>
       <PageHeader
         title={`Good to see you, ${employee.name.split(" ")[0]}`}
-        description={`Balances for ${year}. Anything unused lapses on 31 December.`}
+        description={isPolicy2027(todayInIndia()) ? `Balances for ${year}. Half of unused Casual and Sick leave carries into next year.` : `Balances for ${year}. Anything unused lapses on 31 December.`}
         actions={
           <div className="flex gap-2">
             <Link href="/employee/wfh" className="ef-btn ef-btn-secondary">
@@ -62,12 +64,15 @@ export default async function EmployeeOverview() {
       <div className={`grid grid-cols-1 gap-4 ${menstrual ? "md:grid-cols-2 2xl:grid-cols-4" : "md:grid-cols-3"}`}>
         <BalanceCard label="Casual leave" balance={plannedBalance} cadence={leaveCadence} />
         <BalanceCard label="Sick leave" balance={unplannedBalance} cadence={leaveCadence} />
-        <BalanceCard label="Work from home" balance={wfhBalance} cadence="2 credited each month" />
+        {carriedBalance.creditedTotal > 0 && (
+          <BalanceCard label="Carried forward" balance={carriedBalance} cadence={`From ${year - 1}, lapses on 31 December`} />
+        )}
+        <BalanceCard label="Work from home" balance={wfhBalance} cadence={isPolicy2027(todayInIndia()) ? "2 credited each month, unused days lapse at quarter end" : "2 credited each month"} />
         {menstrual && (
           <BalanceCard
             label="Menstrual WFH"
             balance={{ creditedTotal: menstrual.credited, used: menstrual.used, lapsed: 0, pending: 0, available: menstrual.available }}
-            cadence="2 each month, unused days lapse at month end"
+            cadence={isPolicy2027(todayInIndia()) ? "2 each month, unused days lapse at quarter end" : "2 each month, unused days lapse at month end"}
           />
         )}
       </div>

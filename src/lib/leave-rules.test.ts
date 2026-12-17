@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  carriedForwardAmount,
+  longAbsenceNoticeDate,
+  longestRunAway,
+  menstrualWindow,
   parseCalendarDate,
   hasFloatingNotice,
   earliestLeaveDate,
@@ -273,5 +277,39 @@ describe("parseCalendarDate", () => {
     expect(parseCalendarDate("2026-12-15+05:30")).toBeNull();
     expect(parseCalendarDate("2026-02-31")).toBeNull();
     expect(parseCalendarDate("")).toBeNull();
+  });
+});
+
+describe("2027 policy", () => {
+  it("carries half the unused total, rounded down to a half day", () => {
+    expect(carriedForwardAmount(7)).toBe(3.5);
+    expect(carriedForwardAmount(3)).toBe(1.5);
+    expect(carriedForwardAmount(2.5)).toBe(1);
+    expect(carriedForwardAmount(0)).toBe(0);
+    expect(carriedForwardAmount(-1)).toBe(0);
+  });
+
+  it("uses a monthly menstrual window until 2026 and a quarterly one from 2027", () => {
+    expect(menstrualWindow(utc("2026-12-17"))).toEqual({ start: utc("2026-12-01"), end: utc("2027-01-01") });
+    expect(menstrualWindow(utc("2027-02-10"))).toEqual({ start: utc("2027-01-01"), end: utc("2027-04-01") });
+  });
+
+  it("counts a run of days away across a weekend", () => {
+    // Wed 6 Jan 2027 to Fri 8 Jan booked; new Mon 11 and Tue 12 make five in a row.
+    const booked = [utc("2027-01-06"), utc("2027-01-07"), utc("2027-01-08")];
+    expect(longestRunAway([utc("2027-01-11"), utc("2027-01-12")], booked, [])).toBe(5);
+    expect(longestRunAway([utc("2027-01-11"), utc("2027-01-12"), utc("2027-01-13")], booked, [])).toBe(6);
+  });
+
+  it("lets a holiday bridge a run without counting it", () => {
+    expect(longestRunAway([utc("2027-01-11")], [utc("2027-01-13")], [utc("2027-01-12")])).toBe(2);
+  });
+
+  it("stops a run at a working day in the office", () => {
+    expect(longestRunAway([utc("2027-01-11")], [utc("2027-01-13")], [])).toBe(1);
+  });
+
+  it("puts the long-absence notice date two months out", () => {
+    expect(longAbsenceNoticeDate(utc("2027-01-15"))).toEqual(utc("2027-03-15"));
   });
 });
