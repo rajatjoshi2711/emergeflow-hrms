@@ -263,6 +263,59 @@ export async function notifyClaimDecided(claimId: string) {
   });
 }
 
+// ---- Appraisals ------------------------------------------------------------
+
+async function loadAppraisal(appraisalId: string) {
+  return prisma.appraisal.findUnique({
+    where: { id: appraisalId },
+    include: { employee: { select: { id: true, name: true } } },
+  });
+}
+
+function appraisalPeriod(appraisal: { year: number; month: number }) {
+  return new Date(Date.UTC(appraisal.year, appraisal.month - 1, 1)).toLocaleDateString("en-GB", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+export async function notifyAppraisalOpened(appraisalId: string) {
+  const appraisal = await loadAppraisal(appraisalId);
+  if (!appraisal) return;
+  const period = appraisalPeriod(appraisal);
+  await send([appraisal.employeeId], {
+    title: "Your appraisal form is open",
+    body: `It's your appraisal month (${period}). Fill in and submit your appraisal form by the end of the month.`,
+    link: "/employee/appraisal",
+  });
+  await send(await activeAdminIds(appraisal.employeeId), {
+    title: `${appraisal.employee.name}'s appraisal has started`,
+    body: `Their appraisal form for ${period} is now open. You'll be told when they submit it.`,
+    link: `/admin/appraisals/${appraisal.id}`,
+  });
+}
+
+export async function notifyAppraisalSubmitted(appraisalId: string) {
+  const appraisal = await loadAppraisal(appraisalId);
+  if (!appraisal?.submittedAt) return;
+  await send(await activeAdminIds(appraisal.employeeId), {
+    title: `${appraisal.employee.name} submitted their appraisal form`,
+    body: `Their ${appraisalPeriod(appraisal)} appraisal is ready to review.`,
+    link: `/admin/appraisals/${appraisal.id}`,
+  });
+}
+
+export async function notifyAppraisalFeedbackSent(appraisalId: string) {
+  const appraisal = await loadAppraisal(appraisalId);
+  if (!appraisal?.feedbackSentAt) return;
+  await send([appraisal.employeeId], {
+    title: "Your appraisal observations, goals and KPIs are ready",
+    body: `Your ${appraisalPeriod(appraisal)} appraisal is complete. Have a look at the observations, goals and KPIs from your appraisal meeting.`,
+    link: "/employee/appraisal",
+  });
+}
+
 // ---- Policies --------------------------------------------------------------
 
 export async function notifyPolicyPublished(title: string, uploaderId: string) {

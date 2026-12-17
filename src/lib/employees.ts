@@ -1,3 +1,4 @@
+import { appraisalMonthFor } from "@/lib/appraisal-rules";
 import { todayInIndia } from "@/lib/today";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
@@ -112,6 +113,7 @@ export async function createEmployee(input: CreateEmployeeInput): Promise<Create
       employmentType: input.employmentType,
       gender: input.gender,
       joinDate: input.joinDate,
+      appraisalMonth: appraisalMonthFor(input.joinDate),
       assignedAdminId,
       // A generated password is a one-time password: it must be replaced at first sign-in.
       mustChangePassword: generated,

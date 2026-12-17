@@ -33,24 +33,26 @@ enum EmployeeStatus {
 }
 
 model Employee {
-  id             String         @id @default(uuid())
-  employeeCode   String         @unique @map("employee_code")
-  name           String
-  email          String         @unique
-  passwordHash   String         @map("password_hash")
-  role           Role           @default(employee)
-  employmentType EmploymentType @map("employment_type")
+  id                 String         @id @default(uuid())
+  employeeCode       String         @unique @map("employee_code")
+  name               String
+  email              String         @unique
+  passwordHash       String         @map("password_hash")
+  role               Role           @default(employee)
+  employmentType     EmploymentType @map("employment_type")
   // Required for new hires; null only for people onboarded before it was collected.
-  gender         Gender?
-  joinDate       DateTime       @map("join_date") @db.Date
-  status         EmployeeStatus @default(active)
+  gender             Gender?
+  joinDate           DateTime       @map("join_date") @db.Date
+  status             EmployeeStatus @default(active)
   // True while the person still has the one-time password an admin shared with them.
-  mustChangePassword Boolean    @default(false) @map("must_change_password")
+  mustChangePassword Boolean        @default(false) @map("must_change_password")
+  // 1-12. Set from the joining date: joined on the 1st to 15th, that month; later, the next.
+  appraisalMonth     Int?           @map("appraisal_month") @db.SmallInt
   // Every session token carries this number; bumping it signs out all of them.
-  sessionVersion     Int        @default(0) @map("session_version")
+  sessionVersion     Int            @default(0) @map("session_version")
   // Consecutive failed sign-ins, and when the temporary lock they triggered ends.
-  failedLogins       Int        @default(0) @map("failed_logins")
-  lockedUntil        DateTime?  @map("locked_until") @db.Timestamptz(3)
+  failedLogins       Int            @default(0) @map("failed_logins")
+  lockedUntil        DateTime?      @map("locked_until") @db.Timestamptz(3)
 
   // Filled in by the person on first sign-in. Null onboardedAt means the form is still due.
   phone            String?   @map("phone")
@@ -82,6 +84,8 @@ model Employee {
   reimbursementsSettled     ReimbursementClaim[]       @relation("ClaimSettledBy")
   profileFiles              ProfileFile[]
   notifications             Notification[]
+  appraisals                Appraisal[]                @relation("AppraisalOwner")
+  appraisalFeedbackSent     Appraisal[]                @relation("AppraisalSentBy")
 
   @@map("employees")
 }
@@ -288,11 +292,11 @@ model HolidayPolicy {
 }
 
 model FloatingHolidaySelection {
-  employeeId String   @map("employee_id")
-  employee   Employee @relation("FloatingRequester", fields: [employeeId], references: [id])
-  holidayId  String   @map("holiday_id")
-  holiday    Holiday  @relation(fields: [holidayId], references: [id])
-  year       Int
+  employeeId  String        @map("employee_id")
+  employee    Employee      @relation("FloatingRequester", fields: [employeeId], references: [id])
+  holidayId   String        @map("holiday_id")
+  holiday     Holiday       @relation(fields: [holidayId], references: [id])
+  year        Int
   // Floating holidays need approval like leave. Picks made before this existed were approved.
   status      RequestStatus @default(pending)
   approverId  String?       @map("approver_id")
@@ -310,7 +314,9 @@ enum ClaimStatus {
   rejected
 }
 
-/** An expense someone paid for and wants back. Settled by hand on the 15th or month end. */
+/**
+ * An expense someone paid for and wants back. Settled by hand on the 15th or month end.
+ */
 model ReimbursementClaim {
   id                      String      @id @default(uuid())
   employeeId              String      @map("employee_id")
@@ -336,14 +342,16 @@ model ReimbursementClaim {
   @@map("reimbursement_claims")
 }
 
-/** The uploaded proof of purchase, kept apart so listing claims never loads file bytes. */
+/**
+ * The uploaded proof of purchase, kept apart so listing claims never loads file bytes.
+ */
 model ReimbursementProof {
-  claimId  String             @id @map("claim_id")
-  claim    ReimbursementClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
-  fileName String             @map("file_name")
-  mimeType String             @map("mime_type")
-  sizeBytes Int               @map("size_bytes")
-  data     Bytes
+  claimId   String             @id @map("claim_id")
+  claim     ReimbursementClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  fileName  String             @map("file_name")
+  mimeType  String             @map("mime_type")
+  sizeBytes Int                @map("size_bytes")
+  data      Bytes
 
   @@map("reimbursement_proofs")
 }
@@ -395,7 +403,9 @@ model ProfileFile {
   @@map("profile_files")
 }
 
-/** An in-app notice for one person, shown under the bell in the top bar. */
+/**
+ * An in-app notice for one person, shown under the bell in the top bar.
+ */
 model Notification {
   id          String    @id @default(uuid())
   recipientId String    @map("recipient_id")
@@ -409,4 +419,31 @@ model Notification {
 
   @@index([recipientId, createdAt])
   @@map("notifications")
+}
+
+// ---------------------------------------------------------------------------
+// Appraisals: one per person per year, opened on the 1st of their appraisal month.
+// ---------------------------------------------------------------------------
+model Appraisal {
+  id             String    @id @default(uuid())
+  employeeId     String    @map("employee_id")
+  employee       Employee  @relation("AppraisalOwner", fields: [employeeId], references: [id], onDelete: Cascade)
+  year           Int       @db.SmallInt
+  // 1-12, copied from the person's appraisal month when the cycle opened.
+  month          Int       @db.SmallInt
+  // The person's answers, keyed by question id. Saved as a draft until submitted.
+  answers        Json      @default("{}")
+  openedAt       DateTime  @default(now()) @map("opened_at") @db.Timestamptz(3)
+  submittedAt    DateTime? @map("submitted_at") @db.Timestamptz(3)
+  // Written by an admin, saved as a draft, then sent to the person after the meeting.
+  observations   String?
+  goals          String?
+  kpis           String?
+  feedbackSentAt DateTime? @map("feedback_sent_at") @db.Timestamptz(3)
+  sentById       String?   @map("sent_by_id")
+  sentBy         Employee? @relation("AppraisalSentBy", fields: [sentById], references: [id])
+
+  @@unique([employeeId, year])
+  @@index([year, month])
+  @@map("appraisals")
 }

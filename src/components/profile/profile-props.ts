@@ -1,3 +1,4 @@
+import { MONTH_NAMES } from "@/lib/appraisal-rules";
 import { formatDate } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/roles";
 import type { loadProfile } from "@/lib/profile";
@@ -18,6 +19,7 @@ export function toProfileProps(profile: NonNullable<Awaited<ReturnType<typeof lo
     { label: "Gender", value: employee.gender ? GENDER_LABEL[employee.gender] : "" },
     { label: "Joining date", value: formatDate(employee.joinDate) },
     { label: "Approving admin", value: employee.assignedAdmin?.name ?? "" },
+    { label: "Appraisal month", value: employee.appraisalMonth ? MONTH_NAMES[employee.appraisalMonth - 1] : "" },
   ];
   const details: ProfileDetails = {
     phone: employee.phone ?? "",

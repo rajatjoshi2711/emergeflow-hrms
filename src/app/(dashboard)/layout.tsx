@@ -16,6 +16,9 @@ const MY_WORKSPACE: NavGroup = {
   ],
 };
 
+/** Admins aren't appraised, so only employees and HR get the Appraisal page. */
+const APPRAISAL_ITEM = { href: "/employee/appraisal", label: "Appraisal", icon: "appraisal" } as const;
+
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
   if (!session) redirect("/login");
@@ -26,7 +29,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const groups: NavGroup[] = [];
 
   if (session.role === "admin") {
-    const assignedToMe = { status: "pending" as const, employee: { assignedAdminId: session.employeeId } };
+    // Same rule as the Approvals page: their reports, plus anyone with no approver but themselves.
+    const assignedToMe = {
+      status: "pending" as const,
+      employee: {
+        OR: [{ assignedAdminId: session.employeeId }, { assignedAdminId: null, id: { not: session.employeeId } }],
+      },
+    };
     const [pendingLeave, pendingWfh, pendingFloating, liveClaims] = await Promise.all([
       prisma.leaveRequest.count({ where: assignedToMe }),
       prisma.wfhRequest.count({ where: assignedToMe }),
@@ -44,6 +53,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         { href: "/admin/org-chart", label: "Org chart", icon: "orgChart" },
         { href: "/admin/holidays", label: "Holiday calendar", icon: "holidayAdmin" },
         { href: "/admin/reimbursements", label: "Reimbursements", icon: "reimbursementAdmin", count: liveClaims },
+        { href: "/admin/appraisals", label: "Appraisals", icon: "appraisalAdmin" },
       ],
     });
   }
@@ -61,7 +71,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
     });
   }
 
-  groups.push(MY_WORKSPACE);
+  groups.push(
+    session.role === "admin"
+      ? MY_WORKSPACE
+      : { ...MY_WORKSPACE, items: [...MY_WORKSPACE.items.slice(0, -1), APPRAISAL_ITEM, MY_WORKSPACE.items.at(-1)!] }
+  );
 
   return (
     <AppShell

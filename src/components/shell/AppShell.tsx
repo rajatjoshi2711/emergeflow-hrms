@@ -14,6 +14,8 @@ import {
   FileText,
   Receipt,
   WalletCards,
+  ClipboardPen,
+  Award,
   House,
   LayoutDashboard,
   LogOut,
@@ -46,6 +48,8 @@ const ICONS = {
   policies: FileText,
   profile: UserRound,
   reimbursementAdmin: WalletCards,
+  appraisal: ClipboardPen,
+  appraisalAdmin: Award,
 } satisfies Record<string, LucideIcon>;
 
 export type NavIcon = keyof typeof ICONS;
