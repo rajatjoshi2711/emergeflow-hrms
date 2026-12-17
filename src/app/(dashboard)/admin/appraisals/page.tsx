@@ -3,7 +3,7 @@ import { requirePageRole } from "@/lib/page-access";
 import { prisma } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { todayInIndia } from "@/lib/today";
-import { MONTH_NAMES, firstAppraisal } from "@/lib/appraisal-rules";
+import { MONTH_NAMES, appraisalMonthFor, firstAppraisal } from "@/lib/appraisal-rules";
 import { APPRAISED_ROLES, yearMonth } from "@/lib/appraisals";
 import { PageHeader, Panel } from "@/components/shell/PageHeader";
 
@@ -109,6 +109,9 @@ export default async function AdminAppraisalsPage() {
         </Panel>
 
         <Panel title="Everyone's appraisal month" flush>
+          <p className="ef-caption px-5 pt-4">
+            Worked out from each person&apos;s joining date. Fix a wrong joining date, or set a month by hand, from People.
+          </p>
           <table className="ef-table">
             <thead>
               <tr>
@@ -128,7 +131,12 @@ export default async function AdminAppraisalsPage() {
                       <span className="ef-caption ml-2">{p.employeeCode}</span>
                     </td>
                     <td className="ef-caption whitespace-nowrap">{formatDate(p.joinDate)}</td>
-                    <td>{p.appraisalMonth ? MONTH_NAMES[p.appraisalMonth - 1] : "Not set"}</td>
+                    <td>
+                      {p.appraisalMonth ? MONTH_NAMES[p.appraisalMonth - 1] : "Not set"}
+                      {p.appraisalMonth && p.appraisalMonth !== appraisalMonthFor(p.joinDate) && (
+                        <span className="ef-caption ml-2">set by hand</span>
+                      )}
+                    </td>
                     <td className="ef-caption whitespace-nowrap">{period(first.year, first.month)}</td>
                   </tr>
                 );

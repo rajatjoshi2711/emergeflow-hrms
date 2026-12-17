@@ -4,11 +4,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import type { DirectoryEmployee } from "@/lib/employees";
+import { MONTH_NAMES, appraisalMonthFor } from "@/lib/appraisal-rules";
 
 type Role = "admin" | "hr" | "employee";
 type EmploymentType = "full_time" | "intern";
 
-/** Side panel for editing a person's employee ID, role, type and approving admin. */
+/** Side panel for editing a person's employee ID, role, type, approving admin, joining date and appraisal month. */
 export function AdminEmployeeEditDrawer({
   employee,
   admins,
@@ -27,6 +28,15 @@ export function AdminEmployeeEditDrawer({
   const [role, setRole] = useState<Role>(employee.role as Role);
   const [employmentType, setEmploymentType] = useState<EmploymentType>(employee.employmentType as EmploymentType);
   const [assignedAdminId, setAssignedAdminId] = useState(employee.assignedAdminId ?? "");
+  const originalJoinIso = new Date(employee.joinDate).toISOString().slice(0, 10);
+  const [joinDate, setJoinDate] = useState(originalJoinIso);
+  // "auto" when the stored month is what the joining date gives, otherwise it was set by hand.
+  const [appraisalMonth, setAppraisalMonth] = useState<string>(
+    employee.appraisalMonth === null || employee.appraisalMonth === appraisalMonthFor(new Date(employee.joinDate))
+      ? "auto"
+      : String(employee.appraisalMonth)
+  );
+  const autoMonth = joinDate ? appraisalMonthFor(new Date(`${joinDate}T00:00:00.000Z`)) : null;
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -88,6 +98,8 @@ export function AdminEmployeeEditDrawer({
           role,
           employmentType,
           assignedAdminId: needsApprover ? assignedAdminId : null,
+          joinDate,
+          ...(viewerIsAdmin ? { appraisalMonth: appraisalMonth === "auto" ? "auto" : Number(appraisalMonth) } : {}),
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -166,6 +178,39 @@ export function AdminEmployeeEditDrawer({
               </span>
             )}
           </label>
+
+          <label className="ef-label">
+            Joining date
+            <input type="date" className="ef-input" value={joinDate} onChange={(e) => setJoinDate(e.target.value)} required />
+            <span className="ef-caption">
+              The actual date they joined the company, which may be before the HRMS existed.
+              {joinDate !== originalJoinIso && " Leave already credited stays as it is."}
+            </span>
+          </label>
+
+          {role !== "admin" && (
+            <label className="ef-label">
+              Appraisal month
+              <select
+                className="ef-input"
+                value={appraisalMonth}
+                onChange={(e) => setAppraisalMonth(e.target.value)}
+                disabled={!viewerIsAdmin}
+              >
+                <option value="auto">From joining date{autoMonth ? ` (${MONTH_NAMES[autoMonth - 1]})` : ""}</option>
+                {MONTH_NAMES.map((name, i) => (
+                  <option key={name} value={String(i + 1)}>
+                    {name} (set by hand)
+                  </option>
+                ))}
+              </select>
+              <span className="ef-caption">
+                {viewerIsAdmin
+                  ? "Joined on the 1st to 15th: that month. Later: the next month. Pick a month to override it."
+                  : "Follows the joining date. Only an admin can override it."}
+              </span>
+            </label>
+          )}
 
           {needsApprover ? (
             <label className="ef-label">

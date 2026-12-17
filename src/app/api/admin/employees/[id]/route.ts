@@ -1,3 +1,6 @@
+import { appraisalMonthFor } from "@/lib/appraisal-rules";
+import { parseCalendarDate } from "@/lib/leave-rules";
+import { todayInIndia } from "@/lib/today";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
@@ -79,9 +82,13 @@ const editSchema = z.object({
   role: z.enum(["admin", "hr", "employee"]),
   employmentType: z.enum(["full_time", "intern"]),
   assignedAdminId: z.string().nullable().optional(),
+  // YYYY-MM-DD. The real joining date, which may be long before the HRMS existed.
+  joinDate: z.string().optional(),
+  // Admins only: "auto" follows the joining date, 1-12 sets the month by hand.
+  appraisalMonth: z.union([z.literal("auto"), z.number().int().min(1).max(12)]).optional(),
 });
 
-/** Edits a person's employee ID, role, employment type and approving admin. */
+/** Edits a person's employee ID, role, employment type, approving admin, joining date and appraisal month. */
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getSession();
   if (!session || !canManagePeople(session.role)) {
@@ -151,9 +158,28 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     return NextResponse.json({ error: "You can't change your own approving admin" }, { status: 400 });
   }
 
+  let joinDate = employee.joinDate;
+  if (parsed.data.joinDate !== undefined) {
+    const parsedDate = parseCalendarDate(parsed.data.joinDate);
+    if (!parsedDate || parsedDate.getTime() > todayInIndia().getTime() + 366 * 24 * 60 * 60 * 1000) {
+      return NextResponse.json({ error: "Enter a valid joining date" }, { status: 400 });
+    }
+    joinDate = parsedDate;
+  }
+
+  // The appraisal month follows the joining date unless an admin set it by hand. A month
+  // that differs from the old joining date's rule was set by hand, so it is kept.
+  let appraisalMonth = employee.appraisalMonth;
+  const wasAutomatic = employee.appraisalMonth === null || employee.appraisalMonth === appraisalMonthFor(employee.joinDate);
+  if (parsed.data.appraisalMonth !== undefined && session.role === "admin") {
+    appraisalMonth = parsed.data.appraisalMonth === "auto" ? appraisalMonthFor(joinDate) : parsed.data.appraisalMonth;
+  } else if (wasAutomatic) {
+    appraisalMonth = appraisalMonthFor(joinDate);
+  }
+
   const updated = await prisma.employee.update({
     where: { id },
-    data: { employeeCode, role, employmentType, assignedAdminId },
+    data: { employeeCode, role, employmentType, assignedAdminId, joinDate, appraisalMonth },
   });
 
   return NextResponse.json({
@@ -163,6 +189,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       role: updated.role,
       employmentType: updated.employmentType,
       assignedAdminId: updated.assignedAdminId,
+      joinDate: updated.joinDate,
+      appraisalMonth: updated.appraisalMonth,
     },
   });
 }

@@ -21,6 +21,7 @@ export const DIRECTORY_SELECT = {
   employmentType: true,
   gender: true,
   joinDate: true,
+  appraisalMonth: true,
   assignedAdminId: true,
 } as const;
 
@@ -33,6 +34,7 @@ export type DirectoryEmployee = {
   employmentType: EmploymentType;
   gender: Gender | null;
   joinDate: Date;
+  appraisalMonth: number | null;
   assignedAdminId: string | null;
 };
 
