@@ -149,7 +149,7 @@ export function AdminHolidayManager({
             <label className="ef-label">
               Floating holidays each employee may choose
               <input type="number" min={0} value={cap} onChange={(e) => setCap(e.target.value)} className="ef-input" />
-              <span className="ef-caption">Interns get 1. People who join during the year get their share, rounded to whole days.</span>
+              <span className="ef-caption">Interns get 1, whenever they join. Full-time staff who join during the year get their share, rounded to whole days.</span>
             </label>
             {capSaved && (
               <p className="ef-small" style={{ color: "var(--green-700)" }}>

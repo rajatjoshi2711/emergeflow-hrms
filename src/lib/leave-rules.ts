@@ -252,20 +252,20 @@ export function longestRunAway(newDays: Date[], bookedDays: Date[], daysOff: Dat
 export const INTERN_FLOATING_HOLIDAYS = 1;
 
 /**
- * How many floating holidays someone gets in `year`. Interns get one; everyone else gets
- * the yearly cap. Someone who joins during the year gets the share of it they are
- * employed for, rounded to the nearest whole day (floating holidays are whole days).
+ * How many floating holidays someone gets in `year`. Interns get one, whenever they join.
+ * Full-time staff get the yearly cap; one who joins during the year gets the share of it
+ * they are employed for, rounded to the nearest whole day (floating holidays are whole days).
  */
 export function floatingHolidayAllowance(
   yearlyCap: number,
   employee: { employmentType: "full_time" | "intern"; joinDate: Date },
   year: number
 ): number {
-  const base = employee.employmentType === "intern" ? Math.min(yearlyCap, INTERN_FLOATING_HOLIDAYS) : yearlyCap;
   const yearStart = new Date(Date.UTC(year, 0, 1));
   const yearEnd = new Date(Date.UTC(year + 1, 0, 1));
   const joined = new Date(Date.UTC(employee.joinDate.getUTCFullYear(), employee.joinDate.getUTCMonth(), employee.joinDate.getUTCDate()));
-  if (joined.getTime() <= yearStart.getTime()) return base;
   if (joined.getTime() >= yearEnd.getTime()) return 0;
-  return Math.round((base * daysBetween(joined, yearEnd)) / daysBetween(yearStart, yearEnd));
+  if (employee.employmentType === "intern") return Math.min(yearlyCap, INTERN_FLOATING_HOLIDAYS);
+  if (joined.getTime() <= yearStart.getTime()) return yearlyCap;
+  return Math.round((yearlyCap * daysBetween(joined, yearEnd)) / daysBetween(yearStart, yearEnd));
 }

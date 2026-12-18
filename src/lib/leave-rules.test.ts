@@ -328,8 +328,10 @@ describe("floating holiday allowance", () => {
     expect(floatingHolidayAllowance(3, { employmentType: "full_time", joinDate: d("2027-07-01") }, 2027)).toBe(2);
     expect(floatingHolidayAllowance(3, { employmentType: "full_time", joinDate: d("2027-11-01") }, 2027)).toBe(1);
     expect(floatingHolidayAllowance(3, { employmentType: "full_time", joinDate: d("2027-12-20") }, 2027)).toBe(0);
-    expect(floatingHolidayAllowance(1, { employmentType: "intern", joinDate: d("2027-05-01") }, 2027)).toBe(1);
-    expect(floatingHolidayAllowance(1, { employmentType: "intern", joinDate: d("2027-09-01") }, 2027)).toBe(0);
+  });
+  it("gives interns one whenever they join", () => {
+    expect(floatingHolidayAllowance(3, { employmentType: "intern", joinDate: d("2027-09-01") }, 2027)).toBe(1);
+    expect(floatingHolidayAllowance(3, { employmentType: "intern", joinDate: d("2027-12-20") }, 2027)).toBe(1);
   });
   it("gives nothing for a year before they join", () => {
     expect(floatingHolidayAllowance(3, { employmentType: "full_time", joinDate: d("2028-01-05") }, 2027)).toBe(0);
