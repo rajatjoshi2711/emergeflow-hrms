@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { NotificationBell } from "@/components/shell/NotificationBell";
+import { ResponsiveTables } from "@/components/shell/ResponsiveTables";
 
 /** Icons are named, not passed as components, so the server can build the nav. */
 const ICONS = {
@@ -144,7 +145,7 @@ export function AppShell({
 
   return (
     <div className="ef-app-bg min-h-screen">
-      <header className="ef-navbar fixed inset-x-0 top-0 z-30 flex items-center gap-3 px-4 lg:px-6">
+      <header className="ef-navbar fixed inset-x-0 top-0 z-30 flex items-center gap-2 px-3 sm:gap-3 sm:px-4 lg:px-6">
         <button
           type="button"
           className="ef-btn-text -ml-1 rounded-[var(--radius-button)] p-2 lg:hidden"
@@ -225,7 +226,8 @@ export function AppShell({
       )}
 
       <main className="lg:pl-[var(--shell-sidebar-width)]" style={{ paddingTop: "var(--shell-nav-height)" }}>
-        <div className="mx-auto w-full max-w-[1280px] px-4 py-8 lg:px-8">{children}</div>
+        <div className="mx-auto w-full max-w-[1280px] px-4 py-5 sm:py-8 lg:px-8">{children}</div>
+        <ResponsiveTables />
       </main>
     </div>
   );

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 
@@ -24,6 +24,14 @@ const jetbrainsMono = localFont({
   weight: "100 800",
   display: "swap",
 });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  // Lets the app draw under the notch when installed; padding keeps content clear of it.
+  viewportFit: "cover",
+  themeColor: "#0d519b",
+};
 
 export const metadata: Metadata = {
   title: "HRMS - Leave Management",

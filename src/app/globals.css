@@ -549,3 +549,120 @@ textarea.ef-input {
   height: 28px;
   border-left: 2px solid var(--neutral-300);
 }
+
+/* ---------------------------------------------------------------------- */
+/* Phones and small tablets                                                */
+/* ---------------------------------------------------------------------- */
+
+/* Nothing should ever scroll the whole page sideways. Wide content scrolls inside its own box. */
+html,
+body {
+  overflow-x: clip;
+}
+
+@media (max-width: 640px) {
+  .ef-page-title {
+    font-size: 20px;
+  }
+  .ef-panel-header {
+    padding: 14px 16px;
+    flex-wrap: wrap;
+  }
+  .ef-panel-body {
+    padding: 16px;
+  }
+  .ef-empty {
+    padding: 24px 16px;
+  }
+
+  /* 16px stops iOS Safari zooming the page when a field is focused. */
+  .ef-input,
+  select.ef-input,
+  textarea.ef-input {
+    font-size: 16px;
+    height: 44px;
+  }
+  textarea.ef-input {
+    height: auto;
+  }
+
+  /* Comfortable tap targets. */
+  .ef-nav-item {
+    padding: 11px 12px;
+  }
+  .ef-btn {
+    min-height: 40px;
+  }
+  .ef-btn-sm {
+    min-height: 36px;
+  }
+
+  /* Tables become a stack of cards: one card per row, one line per column. */
+  .ef-table thead {
+    display: none;
+  }
+  .ef-table,
+  .ef-table tbody,
+  .ef-table tr,
+  .ef-table td {
+    display: block;
+    width: 100%;
+  }
+  .ef-table tr {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .ef-table tr:last-child {
+    border-bottom: none;
+  }
+  /* The label sits in the left gutter; the cell's own content flows normally on the right. */
+  .ef-table td {
+    position: relative;
+    min-height: 28px;
+    padding: 4px 0 4px 42%;
+    border-bottom: none;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ef-table td::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    top: 4px;
+    width: 40%;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--neutral-500);
+  }
+  /* Unlabelled cells (row actions) sit on their own line, aligned right. */
+  .ef-table td[data-label=""]::before,
+  .ef-table td:not([data-label])::before {
+    display: none;
+  }
+  .ef-table td[data-label=""],
+  .ef-table td:not([data-label]) {
+    padding-left: 0;
+    padding-top: 8px;
+  }
+  .ef-table tbody tr:hover td {
+    background: transparent;
+  }
+  .ef-table td.max-w-\[220px\],
+  .ef-table td.max-w-\[280px\] {
+    max-width: none;
+  }
+  .ef-table td.truncate {
+    white-space: normal;
+  }
+}
+
+/* Room for the iPhone home indicator when installed as an app. */
+@supports (padding: env(safe-area-inset-bottom)) {
+  main {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}

@@ -114,15 +114,16 @@ export function TeamCalendar({
 
       <div className="grid grid-cols-7 border-b" style={{ borderColor: "var(--border)", background: "var(--bg-subtle)" }}>
         {WEEKDAYS.map((d) => (
-          <div key={d} className="ef-caption px-2 py-2 text-center font-semibold">
-            {d}
+          <div key={d} className="ef-caption px-1 py-2 text-center font-semibold sm:px-2">
+            <span className="sm:hidden">{d.slice(0, 1)}</span>
+            <span className="hidden sm:inline">{d}</span>
           </div>
         ))}
       </div>
       <div className="grid grid-cols-7">
         {cells.map((date, i) => {
           if (!date) {
-            return <div key={`blank-${i}`} className="min-h-24 border-b border-r" style={{ borderColor: "var(--border-subtle)", background: "var(--bg-subtle)" }} />;
+            return <div key={`blank-${i}`} className="min-h-16 border-b border-r sm:min-h-24" style={{ borderColor: "var(--border-subtle)", background: "var(--bg-subtle)" }} />;
           }
           const list = byDate.get(date) ?? [];
           const people = new Set(list.map((e) => e.employeeCode)).size;
@@ -134,14 +135,14 @@ export function TeamCalendar({
               key={date}
               type="button"
               onClick={() => setSelected(date)}
-              className="flex min-h-24 flex-col gap-1 border-b border-r p-2 text-left transition-colors hover:bg-[var(--blue-50)]"
+              className="flex min-h-16 min-w-0 flex-col gap-1 overflow-hidden border-b border-r p-1 text-left transition-colors hover:bg-[var(--blue-50)] sm:min-h-24 sm:p-2"
               style={{
                 borderColor: "var(--border-subtle)",
                 background: selected === date ? "var(--blue-50)" : weekend || holiday ? "var(--bg-subtle)" : undefined,
               }}
               aria-label={`${formatDate(date)}: ${people} ${people === 1 ? "person" : "people"} on leave or WFH`}
             >
-              <div className="flex items-start justify-between gap-1">
+              <div className="flex flex-wrap items-start justify-between gap-1">
                 <span
                   className="ef-small flex h-6 w-6 items-center justify-center rounded-full font-semibold"
                   style={
@@ -154,7 +155,7 @@ export function TeamCalendar({
                 </span>
                 {people > 0 && (
                   <span
-                    className="rounded-full px-2 py-0.5 text-xs font-semibold"
+                    className="rounded-full px-1.5 py-0.5 text-[11px] font-semibold sm:px-2 sm:text-xs"
                     style={{ background: "var(--blue-500)", color: "white" }}
                     title={`${people} ${people === 1 ? "person" : "people"} on leave or WFH`}
                   >
@@ -163,11 +164,17 @@ export function TeamCalendar({
                 )}
               </div>
               {holiday && (
-                <span className="ef-caption truncate" style={{ color: "var(--text-secondary)" }} title={holiday}>
+                <span className="ef-caption hidden truncate sm:block" style={{ color: "var(--text-secondary)" }} title={holiday}>
                   {holiday}
                 </span>
               )}
-              <div className="mt-auto flex flex-wrap gap-1">
+              {/* Phones: a dot per kind. Wider screens: a labelled count per kind. */}
+              <div className="mt-auto flex flex-wrap gap-1 sm:hidden" aria-hidden>
+                {counts.map(({ k }) => (
+                  <span key={k} className="inline-block h-2 w-2 rounded-full" style={{ background: KIND_STYLE[k].color }} />
+                ))}
+              </div>
+              <div className="mt-auto hidden flex-wrap gap-1 sm:flex">
                 {counts.map(({ k, n }) => (
                   <span
                     key={k}
