@@ -105,7 +105,7 @@ export function AdminReimbursementDashboard({ live, past }: { live: ClaimRow[]; 
             role="tab"
             aria-selected={tab === key}
             onClick={() => setTab(key)}
-            className="ef-small -mb-px border-b-2 px-3 pb-3 font-semibold"
+            className="ef-small -mb-px whitespace-nowrap border-b-2 px-3 pb-3 font-semibold"
             style={{
               borderColor: tab === key ? "var(--blue-500)" : "transparent",
               color: tab === key ? "var(--blue-500)" : "var(--text-secondary)",

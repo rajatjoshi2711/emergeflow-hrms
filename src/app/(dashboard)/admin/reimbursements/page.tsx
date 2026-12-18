@@ -37,7 +37,11 @@ export default async function AdminReimbursementsPage() {
         }
       />
       <Panel title="All claims" flush>
-        <AdminReimbursementDashboard live={live} past={past} />
+        {/* Decimal amounts can't cross into a client component, so they go as strings. */}
+        <AdminReimbursementDashboard
+          live={live.map((c) => ({ ...c, amount: c.amount.toString() }))}
+          past={past.map((c) => ({ ...c, amount: c.amount.toString() }))}
+        />
       </Panel>
     </>
   );

@@ -4,7 +4,7 @@ import { ROLE_LABEL } from "@/lib/roles";
 import type { Role } from "@/generated/prisma/enums";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CalendarCheck,
   CalendarDays,
@@ -137,6 +137,19 @@ export function AppShell({
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  // While the mobile menu is open: Escape closes it, and the page behind doesn't scroll.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawerOpen(false);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [drawerOpen]);
+
   async function signOut() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
@@ -208,7 +221,7 @@ export function AppShell({
             style={{ background: "rgba(17, 25, 40, 0.4)" }}
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="ef-sidebar absolute inset-y-0 left-0 overflow-y-auto">
+          <aside className="ef-sidebar absolute inset-y-0 left-0 max-w-[85vw] overflow-y-auto">
             <div className="flex items-center justify-between px-4" style={{ height: "var(--shell-nav-height)" }}>
               <Logo />
               <button

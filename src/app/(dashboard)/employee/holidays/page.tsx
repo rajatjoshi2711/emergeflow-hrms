@@ -30,9 +30,9 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
       {nextYearOpen && (
         <p className="ef-small mb-4">
           {year === thisYear ? (
-            <Link href={`/employee/holidays?year=${thisYear + 1}`}>See {thisYear + 1} holidays</Link>
+            <Link href={`/employee/holidays?year=${thisYear + 1}`} className="ef-btn ef-btn-secondary ef-btn-sm">See {thisYear + 1} holidays</Link>
           ) : (
-            <Link href="/employee/holidays">Back to {thisYear}</Link>
+            <Link href="/employee/holidays" className="ef-btn ef-btn-secondary ef-btn-sm">Back to {thisYear}</Link>
           )}
         </p>
       )}

@@ -33,7 +33,7 @@ export default async function ReimbursementsPage() {
           <ReimbursementForm />
         </Panel>
         <Panel title="Your claims" flush>
-          <ReimbursementList claims={claims} />
+          <ReimbursementList claims={claims.map((c) => ({ ...c, amount: c.amount.toString() }))} />
         </Panel>
       </div>
     </>

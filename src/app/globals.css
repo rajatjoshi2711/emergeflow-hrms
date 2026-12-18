@@ -429,6 +429,18 @@ body {
   color: var(--text-primary);
   transition: border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
 }
+/* Never wider than its column: date inputs and long selects otherwise push grids past the screen. */
+.ef-label {
+  min-width: 0;
+}
+.ef-input {
+  min-width: 0;
+  max-width: 100%;
+}
+input[type="file"].ef-input {
+  height: auto;
+  padding: 8px 12px;
+}
 textarea.ef-input {
   height: auto;
   padding: 10px 12px;

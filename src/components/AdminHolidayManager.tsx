@@ -129,7 +129,7 @@ export function AdminHolidayManager({
             </label>
             <label className="ef-label">
               Date
-              <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className="ef-input" />
+              <input type="date" required value={date} min={`${year}-01-01`} max={`${year}-12-31`} onChange={(e) => setDate(e.target.value)} className="ef-input" />
             </label>
             <label className="ef-label">
               Type

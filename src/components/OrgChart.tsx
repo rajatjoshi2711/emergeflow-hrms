@@ -149,6 +149,9 @@ export function OrgChart({ people, viewerIsAdmin }: { people: OrgPerson[]; viewe
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+  // Touch: every finger on the chart, and the starting point of a two-finger pinch.
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ distance: number; zoom: number } | null>(null);
 
   const clamp = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(z * 100) / 100));
 
@@ -231,14 +234,15 @@ export function OrgChart({ people, viewerIsAdmin }: { people: OrgPerson[]; viewe
         </button>
       </div>
       <p className="ef-caption absolute bottom-3 left-4 z-10" style={{ color: "var(--text-secondary)" }}>
-        Drag to move. Ctrl + scroll or pinch to zoom. Click a card to open the profile.
+        <span className="hidden sm:inline">Drag to move. Ctrl + scroll or pinch to zoom. Click a card to open the profile.</span>
+        <span className="sm:hidden">Drag to move, pinch to zoom. Tap a card to open the profile.</span>
       </p>
 
       <div
         ref={viewport}
         tabIndex={0}
         onKeyDown={onKeyDown}
-        className="relative h-[calc(100vh-220px)] min-h-[480px] cursor-grab touch-none select-none overflow-hidden outline-none active:cursor-grabbing"
+        className="relative h-[calc(100dvh-200px)] min-h-[420px] sm:h-[calc(100vh-220px)] sm:min-h-[480px] cursor-grab touch-none select-none overflow-hidden outline-none active:cursor-grabbing"
         style={{
           backgroundColor: "var(--bg-subtle)",
           backgroundImage: "radial-gradient(var(--neutral-200) 1px, transparent 1px)",
@@ -246,15 +250,40 @@ export function OrgChart({ people, viewerIsAdmin }: { people: OrgPerson[]; viewe
           backgroundPosition: `${pan.x}px ${pan.y}px`,
         }}
         onPointerDown={(e) => {
-          drag.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y };
+          pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
           e.currentTarget.setPointerCapture(e.pointerId);
+          if (pointers.current.size === 2) {
+            // Two fingers: pinch to zoom instead of dragging.
+            const [a, b] = [...pointers.current.values()];
+            pinch.current = { distance: Math.hypot(a.x - b.x, a.y - b.y), zoom: zoomRef.current };
+            drag.current = null;
+          } else if (pointers.current.size === 1) {
+            drag.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y };
+          }
         }}
         onPointerMove={(e) => {
+          if (!pointers.current.has(e.pointerId)) return;
+          pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (pinch.current && pointers.current.size === 2) {
+            const [a, b] = [...pointers.current.values()];
+            const box = e.currentTarget.getBoundingClientRect();
+            const scale = Math.hypot(a.x - b.x, a.y - b.y) / pinch.current.distance;
+            zoomAt(pinch.current.zoom * scale, (a.x + b.x) / 2 - box.left, (a.y + b.y) / 2 - box.top);
+            return;
+          }
           if (!drag.current) return;
           setPan({ x: drag.current.panX + e.clientX - drag.current.x, y: drag.current.panY + e.clientY - drag.current.y });
         }}
-        onPointerUp={() => (drag.current = null)}
-        onPointerCancel={() => (drag.current = null)}
+        onPointerUp={(e) => {
+          pointers.current.delete(e.pointerId);
+          pinch.current = null;
+          drag.current = null;
+        }}
+        onPointerCancel={(e) => {
+          pointers.current.delete(e.pointerId);
+          pinch.current = null;
+          drag.current = null;
+        }}
         aria-label="Org chart. Use plus and minus to zoom, 0 to fit."
       >
         <div
