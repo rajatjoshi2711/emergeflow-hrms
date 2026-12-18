@@ -86,6 +86,9 @@ model Employee {
   notifications             Notification[]
   appraisals                Appraisal[]                @relation("AppraisalOwner")
   appraisalFeedbackSent     Appraisal[]                @relation("AppraisalSentBy")
+  candidatesCreated         Candidate[]                @relation("CandidateCreatedBy")
+  interviewsAssigned        Interview[]                @relation("InterviewInterviewer")
+  interviewsCreated         Interview[]                @relation("InterviewCreatedBy")
 
   @@map("employees")
 }
@@ -446,4 +449,60 @@ model Appraisal {
   @@unique([employeeId, year])
   @@index([year, month])
   @@map("appraisals")
+}
+
+// ---------------------------------------------------------------------------
+// Interviews: visible only to HR and admins, plus each interviewer's own open form.
+// ---------------------------------------------------------------------------
+enum InterviewResult {
+  select
+  reject
+  backup
+}
+
+model Candidate {
+  id             String    @id @default(uuid())
+  name           String
+  position       String
+  resumeFileName String    @map("resume_file_name")
+  resumeMimeType String    @map("resume_mime_type")
+  resumeSize     Int       @map("resume_size")
+  resumeData     Bytes     @map("resume_data")
+  createdById    String?   @map("created_by_id")
+  createdBy      Employee? @relation("CandidateCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  interviews Interview[]
+
+  @@index([createdAt])
+  @@map("candidates")
+}
+
+model Interview {
+  id              String    @id @default(uuid())
+  candidateId     String    @map("candidate_id")
+  candidate       Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  // 1 to 5.
+  round           Int       @db.SmallInt
+  // Null once the interviewer's account is deleted; their name stays for the record.
+  interviewerId   String?   @map("interviewer_id")
+  interviewer     Employee? @relation("InterviewInterviewer", fields: [interviewerId], references: [id], onDelete: SetNull)
+  interviewerName String    @map("interviewer_name")
+  scheduledAt     DateTime  @map("scheduled_at") @db.Timestamptz(3)
+  createdById     String?   @map("created_by_id")
+  createdBy       Employee? @relation("InterviewCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  // Feedback. Once submitted the interviewer can never see it again.
+  submittedAt           DateTime?        @map("submitted_at") @db.Timestamptz(3)
+  codingQuestion        String?          @map("coding_question")
+  codingComments        String?          @map("coding_comments")
+  communicationComments String?          @map("communication_comments")
+  attitude              String?
+  generalComments       String?          @map("general_comments")
+  result                InterviewResult?
+
+  @@index([candidateId])
+  @@index([interviewerId])
+  @@map("interviews")
 }

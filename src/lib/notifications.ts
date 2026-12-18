@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { sendNotificationEmails, type DetailRow } from "@/lib/email";
 import { dayCount, formatAmount, formatDate, formatDateRange, LEAVE_LABEL } from "@/lib/format";
 import { getLeaveBalance, getWfhBalance } from "@/lib/leave";
+import { formatInterviewTime, interviewLink } from "@/lib/interviews";
 
 type Notice = { title: string; body: string; link: string };
 /** Email-only extras: the in-app notification stays short. */
@@ -313,6 +314,51 @@ export async function notifyAppraisalFeedbackSent(appraisalId: string) {
     title: "Your appraisal observations, goals and KPIs are ready",
     body: `Your ${appraisalPeriod(appraisal)} appraisal is complete. Have a look at the observations, goals and KPIs from your appraisal meeting.`,
     link: "/employee/appraisal",
+  });
+}
+
+// ---- Interviews -------------------------------------------------------------
+// Only the assigned interviewer and the person who set the interview up are told.
+
+async function loadInterview(interviewId: string) {
+  return prisma.interview.findUnique({
+    where: { id: interviewId },
+    include: { candidate: { select: { name: true, position: true } } },
+  });
+}
+
+export async function notifyInterviewAssigned(interviewId: string) {
+  const interview = await loadInterview(interviewId);
+  if (!interview?.interviewerId) return;
+  await send([interview.interviewerId], {
+    title: `Interview: ${interview.candidate.name} for ${interview.candidate.position}`,
+    body: `You're taking round ${interview.round} on ${formatInterviewTime(interview.scheduledAt)}. Open the link to see the details and fill in your feedback after the interview.`,
+    link: interviewLink(interview.id),
+  });
+}
+
+export async function notifyInterviewCancelled(interview: {
+  interviewerId: string | null;
+  round: number;
+  scheduledAt: Date;
+  candidate: { name: string };
+}) {
+  if (!interview.interviewerId) return;
+  await send([interview.interviewerId], {
+    title: `Interview cancelled: ${interview.candidate.name}`,
+    body: `Round ${interview.round} on ${formatInterviewTime(interview.scheduledAt)} is cancelled. No feedback needed.`,
+    link: "/employee",
+  });
+}
+
+export async function notifyInterviewFeedbackSubmitted(interviewId: string) {
+  const interview = await loadInterview(interviewId);
+  if (!interview?.submittedAt) return;
+  const recipients = interview.createdById ? [interview.createdById] : await activeAdminIds();
+  await send(recipients, {
+    title: `Feedback in: ${interview.candidate.name}, round ${interview.round}`,
+    body: `${interview.interviewerName} submitted their feedback for ${interview.candidate.position}.`,
+    link: `/admin/interviews?candidate=${interview.candidateId}`,
   });
 }
 

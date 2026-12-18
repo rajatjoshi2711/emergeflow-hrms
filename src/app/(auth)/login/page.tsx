@@ -32,7 +32,10 @@ export default function LoginPage() {
         return;
       }
 
-      router.push(data.mustChangePassword ? "/account" : (ROLE_HOME[data.role as Role] ?? "/"));
+      // Back to the page that sent them here (an interview link, say), if it's one of ours.
+      const from = new URLSearchParams(window.location.search).get("from");
+      const back = from && /^\/(?!\/)/.test(from) && !from.includes("\\") ? from : null;
+      router.push(data.mustChangePassword ? "/account" : (back ?? ROLE_HOME[data.role as Role] ?? "/"));
       router.refresh();
     } catch {
       setError("Could not reach the server. Try again.");

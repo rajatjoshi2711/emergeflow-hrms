@@ -71,7 +71,8 @@ export async function proxy(request: NextRequest) {
   }
 
   // Everyone manages their own account and fills in their own onboarding form.
-  if (pathname.startsWith("/account") || pathname.startsWith("/onboarding")) {
+  // Interview links: the page itself checks that this person is the assigned interviewer.
+  if (pathname.startsWith("/account") || pathname.startsWith("/onboarding") || pathname.startsWith("/interview/")) {
     return NextResponse.next();
   }
 
@@ -83,7 +84,7 @@ export async function proxy(request: NextRequest) {
   // HR also manages People and the holiday calendar, and sees the team calendar and org chart.
   const isHrSharedAdminPage =
     role === "hr" &&
-    ["/admin/people", "/admin/holidays", "/admin/team-calendar", "/admin/org-chart"].some((p) => pathname.startsWith(p));
+    ["/admin/people", "/admin/holidays", "/admin/team-calendar", "/admin/org-chart", "/admin/interviews"].some((p) => pathname.startsWith(p));
 
   if (!isOwnArea && !isSharedEmployeeView && !isHrSharedAdminPage) {
     return NextResponse.redirect(new URL(allowedPrefix ?? "/login", request.url));
@@ -93,5 +94,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api/:path*", "/admin/:path*", "/hr/:path*", "/employee/:path*", "/account/:path*", "/onboarding/:path*"],
+  matcher: ["/api/:path*", "/admin/:path*", "/hr/:path*", "/employee/:path*", "/account/:path*", "/onboarding/:path*", "/interview/:path*"],
 };
