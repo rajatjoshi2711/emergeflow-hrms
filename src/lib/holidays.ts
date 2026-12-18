@@ -1,7 +1,7 @@
 import { todayInIndia } from "@/lib/today";
 import { prisma, withEmployeeLock, type Db } from "@/lib/db";
 import { canDecideFor } from "@/lib/leave";
-import { FLOATING_MIN_NOTICE_DAYS, hasFloatingNotice } from "@/lib/leave-rules";
+import { FLOATING_MIN_NOTICE_DAYS, floatingHolidayAllowance, hasFloatingNotice } from "@/lib/leave-rules";
 
 export async function getHolidaysForYear(year: number) {
   return prisma.holiday.findMany({
@@ -27,6 +27,16 @@ export type FloatingSelectionResult =
 
 function startOfTodayUtc(): Date {
   return todayInIndia();
+}
+
+/** This person's floating holidays for the year: the cap, one for interns, pro-rated for mid-year joiners. */
+export async function floatingAllowanceFor(employeeId: string, year: number, db: Db = prisma): Promise<number> {
+  const [policy, employee] = await Promise.all([
+    db.holidayPolicy.findUnique({ where: { applicableYear: year } }),
+    db.employee.findUnique({ where: { id: employeeId }, select: { employmentType: true, joinDate: true } }),
+  ]);
+  if (!employee) return 0;
+  return floatingHolidayAllowance(policy?.maxFloatingHolidaysPerEmp ?? 0, employee, year);
 }
 
 /**
@@ -89,8 +99,7 @@ async function selectFloatingHolidayLocked(
     };
   }
 
-  const policy = await prisma.holidayPolicy.findUnique({ where: { applicableYear: year } });
-  const cap = policy?.maxFloatingHolidaysPerEmp ?? 0;
+  const cap = await floatingAllowanceFor(employeeId, year, prisma);
   const currentCount = await prisma.floatingHolidaySelection.count({
     where: { employeeId, year, status: { in: ["pending", "approved"] } },
   });
@@ -158,11 +167,11 @@ export async function decideFloatingHoliday(
   return withEmployeeLock(employeeId, async (tx) => {
     if (decision === "approved") {
       // The cap counts pending picks too, but re-check in case the policy was lowered.
-      const policy = await tx.holidayPolicy.findUnique({ where: { applicableYear: request.year } });
+      const cap = await floatingAllowanceFor(employeeId, request.year, tx);
       const approved = await tx.floatingHolidaySelection.count({
         where: { employeeId, year: request.year, status: "approved" },
       });
-      if (approved >= (policy?.maxFloatingHolidaysPerEmp ?? 0)) {
+      if (approved >= cap) {
         return { ok: false, status: 409, error: "They have already used every floating holiday allowed this year" } as const;
       }
     }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { currentYearInIndia, todayInIndia } from "@/lib/today";
 import { getSession } from "@/lib/auth";
-import { getFloatingSelections, getHolidayPolicy, getHolidaysForYear } from "@/lib/holidays";
+import { floatingAllowanceFor, getFloatingSelections, getHolidaysForYear } from "@/lib/holidays";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { HolidayCalendar } from "@/components/HolidayCalendar";
 
@@ -14,12 +14,11 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
   const thisYear = currentYearInIndia();
   const nextYearOpen = todayInIndia().getUTCMonth() === 11;
   const year = nextYearOpen && Number((await searchParams).year) === thisYear + 1 ? thisYear + 1 : thisYear;
-  const [holidays, policy, selections] = await Promise.all([
+  const [holidays, cap, selections] = await Promise.all([
     getHolidaysForYear(year),
-    getHolidayPolicy(year),
+    floatingAllowanceFor(session.employeeId, year),
     getFloatingSelections(session.employeeId, year),
   ]);
-  const cap = policy?.maxFloatingHolidaysPerEmp ?? 0;
 
   return (
     <>

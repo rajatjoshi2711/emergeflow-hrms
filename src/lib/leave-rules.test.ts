@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  floatingHolidayAllowance,
   carriedForwardAmount,
   longAbsenceNoticeDate,
   longestRunAway,
@@ -311,5 +312,26 @@ describe("2027 policy", () => {
 
   it("puts the long-absence notice date two months out", () => {
     expect(longAbsenceNoticeDate(utc("2027-01-15"))).toEqual(utc("2027-03-15"));
+  });
+});
+
+describe("floating holiday allowance", () => {
+  const d = (s: string) => new Date(`${s}T00:00:00Z`);
+  it("gives the full cap to people employed all year", () => {
+    expect(floatingHolidayAllowance(3, { employmentType: "full_time", joinDate: d("2025-06-01") }, 2027)).toBe(3);
+  });
+  it("gives interns one", () => {
+    expect(floatingHolidayAllowance(3, { employmentType: "intern", joinDate: d("2025-06-01") }, 2027)).toBe(1);
+    expect(floatingHolidayAllowance(0, { employmentType: "intern", joinDate: d("2025-06-01") }, 2027)).toBe(0);
+  });
+  it("pro-rates mid-year joiners to whole days", () => {
+    expect(floatingHolidayAllowance(3, { employmentType: "full_time", joinDate: d("2027-07-01") }, 2027)).toBe(2);
+    expect(floatingHolidayAllowance(3, { employmentType: "full_time", joinDate: d("2027-11-01") }, 2027)).toBe(1);
+    expect(floatingHolidayAllowance(3, { employmentType: "full_time", joinDate: d("2027-12-20") }, 2027)).toBe(0);
+    expect(floatingHolidayAllowance(1, { employmentType: "intern", joinDate: d("2027-05-01") }, 2027)).toBe(1);
+    expect(floatingHolidayAllowance(1, { employmentType: "intern", joinDate: d("2027-09-01") }, 2027)).toBe(0);
+  });
+  it("gives nothing for a year before they join", () => {
+    expect(floatingHolidayAllowance(3, { employmentType: "full_time", joinDate: d("2028-01-05") }, 2027)).toBe(0);
   });
 });
