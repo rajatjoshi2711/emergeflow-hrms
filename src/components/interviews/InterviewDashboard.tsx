@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, FileText, X } from "lucide-react";
+import { Copy, FileText, Pencil, Trash2, X } from "lucide-react";
 import { candidateStatus, formatInterviewTime, interviewLink, MAX_ROUND, RESULT_LABEL } from "@/lib/interviews";
 import type { InterviewResult } from "@/generated/prisma/enums";
 import { Panel } from "@/components/shell/PageHeader";
@@ -307,7 +307,89 @@ function AddInterview({ candidate, team }: { candidate: CandidateRow; team: Team
   );
 }
 
+function EditCandidate({ candidate, onDone }: { candidate: CandidateRow; onDone: () => void }) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const response = await fetch(`/api/interviews/candidates/${candidate.id}`, {
+        method: "PATCH",
+        body: new FormData(event.currentTarget),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.error ?? "Something went wrong. Try again.");
+        return;
+      }
+      router.refresh();
+      onDone();
+    } catch {
+      setError("Could not reach the server. Try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-3 rounded-[var(--radius-card)] border p-4" style={{ borderColor: "var(--border)" }}>
+      <p className="ef-body font-semibold">Edit candidate</p>
+      <label className="ef-label">
+        Candidate name
+        <input name="name" className="ef-input" defaultValue={candidate.name} maxLength={150} required />
+      </label>
+      <label className="ef-label">
+        Position
+        <input name="position" className="ef-input" defaultValue={candidate.position} maxLength={150} required />
+      </label>
+      <label className="ef-label">
+        Replace resume
+        <input name="resume" type="file" className="ef-input" accept=".pdf,.doc,.docx" />
+        <span className="ef-caption">Optional. Leave empty to keep the current one. PDF or Word, up to 4 MB.</span>
+      </label>
+      {error && (
+        <p className="ef-small" role="alert" style={{ color: "var(--danger)" }}>
+          {error}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <button type="submit" className="ef-btn ef-btn-primary ef-btn-sm" disabled={submitting}>
+          {submitting ? "Saving..." : "Save changes"}
+        </button>
+        <button type="button" className="ef-btn ef-btn-text ef-btn-sm" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function CandidatePanel({ candidate, team, onClose }: { candidate: CandidateRow; team: TeamMember[]; onClose: () => void }) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function remove() {
+    const pending = candidate.interviews.filter((i) => !i.submittedAt).length;
+    const message =
+      `Delete ${candidate.name}? Their resume, all ${candidate.interviews.length} interview(s) and all feedback are deleted for good.` +
+      (pending ? ` ${pending} interviewer link(s) still waiting on feedback stop working.` : "");
+    if (!window.confirm(message)) return;
+    setDeleting(true);
+    const response = await fetch(`/api/interviews/candidates/${candidate.id}`, { method: "DELETE" });
+    setDeleting(false);
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      window.alert(data.error ?? "Could not delete the candidate.");
+      return;
+    }
+    onClose();
+    router.refresh();
+  }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -328,11 +410,28 @@ function CandidatePanel({ candidate, team, onClose }: { candidate: CandidateRow;
               {candidate.createdBy ? `. Added by ${candidate.createdBy}` : ""}
             </p>
           </div>
-          <button type="button" onClick={onClose} className="ef-btn ef-btn-text ef-btn-sm" aria-label="Close">
-            <X size={18} />
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            <button type="button" onClick={() => setEditing(true)} className="ef-btn ef-btn-text ef-btn-sm" aria-label="Edit candidate" title="Edit">
+              <Pencil size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={remove}
+              disabled={deleting}
+              className="ef-btn ef-btn-text ef-btn-sm"
+              style={{ color: "var(--danger)" }}
+              aria-label="Delete candidate"
+              title="Delete"
+            >
+              <Trash2 size={16} />
+            </button>
+            <button type="button" onClick={onClose} className="ef-btn ef-btn-text ef-btn-sm" aria-label="Close">
+              <X size={18} />
+            </button>
+          </div>
         </div>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
+          {editing && <EditCandidate key={candidate.id} candidate={candidate} onDone={() => setEditing(false)} />}
           {candidate.resumeDeletedAt ? (
             <p className="ef-caption" style={{ color: "var(--text-secondary)" }}>
               Resume ({candidate.resumeFileName}) deleted 60 days after the first round.
