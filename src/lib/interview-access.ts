@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { canManagePeople } from "@/lib/roles";
-import { MAX_ROUND, parseIndiaDateTime } from "@/lib/interviews";
+import { MAX_ROUND, parseIndiaDateTime, RESUME_RETENTION_DAYS } from "@/lib/interviews";
 
 /** Only HR and admins run interviews. Everyone else gets a plain 404, so the module stays invisible. */
 export function canManageInterviews(role: string | undefined): boolean {
@@ -24,4 +24,20 @@ export async function validateInterviewInput(input: { round: unknown; interviewe
       : null;
   if (!interviewer || interviewer.status !== "active") return { error: "Choose who takes the interview" } as const;
   return { round, scheduledAt, interviewer } as const;
+}
+
+/**
+ * Deletes resumes 60 days after the candidate's first round (their earliest interview if
+ * round 1 was cancelled). Returns how many were deleted. Safe to run any number of times.
+ */
+export async function purgeOldResumes(now = new Date()): Promise<number> {
+  return prisma.$executeRaw`
+    UPDATE "candidates" AS c
+    SET "resume_data" = NULL, "resume_deleted_at" = ${now}
+    WHERE c."resume_data" IS NOT NULL
+      AND (
+        SELECT COALESCE(MIN(i."scheduled_at") FILTER (WHERE i."round" = 1), MIN(i."scheduled_at"))
+        FROM "interviews" AS i
+        WHERE i."candidate_id" = c."id"
+      ) <= ${now}::timestamptz - make_interval(days => ${RESUME_RETENTION_DAYS}::int)`;
 }

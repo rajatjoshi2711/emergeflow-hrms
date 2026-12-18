@@ -15,6 +15,7 @@ export default async function InterviewsPage({ searchParams }: { searchParams: P
         name: true,
         position: true,
         resumeFileName: true,
+        resumeDeletedAt: true,
         createdAt: true,
         createdBy: { select: { name: true } },
         interviews: {
@@ -45,6 +46,7 @@ export default async function InterviewsPage({ searchParams }: { searchParams: P
   const rows: CandidateRow[] = candidates.map((c) => ({
     ...c,
     createdAt: c.createdAt.toISOString(),
+    resumeDeletedAt: c.resumeDeletedAt?.toISOString() ?? null,
     createdBy: c.createdBy?.name ?? null,
     interviews: c.interviews.map((i) => ({
       ...i,

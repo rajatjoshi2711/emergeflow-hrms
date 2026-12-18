@@ -1,6 +1,8 @@
 // Shared interview rules. No IO, so it can be used by server routes and client forms.
 
 export const MAX_ROUND = 5;
+/** Resumes are deleted this many days after the candidate's first round. */
+export const RESUME_RETENTION_DAYS = 60;
 export const MAX_RESUME_BYTES = 4 * 1024 * 1024;
 export const RESUME_TYPES = [
   "application/pdf",

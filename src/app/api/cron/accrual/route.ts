@@ -4,6 +4,7 @@ import type { NextRequest } from "next/server";
 import { runLeaveAccrual, runMenstrualWfhAccrual, runQuarterlyWfhLapse, runWfhAccrual } from "@/lib/accrual";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { openDueAppraisals } from "@/lib/appraisals";
+import { purgeOldResumes } from "@/lib/interview-access";
 
 /**
  * Runs every day just after midnight India time, so a new month's credits are there
@@ -26,6 +27,7 @@ export async function GET(request: NextRequest) {
 
     // Appraisal forms open on the 1st of each person's appraisal month.
   const appraisals = await openDueAppraisals(today);
+  const resumesDeleted = await purgeOldResumes();
 
-  return NextResponse.json({ wfhQuarterLapse, leave, wfh, menstrualWfh, appraisals });
+  return NextResponse.json({ wfhQuarterLapse, leave, wfh, menstrualWfh, appraisals, resumesDeleted });
 }

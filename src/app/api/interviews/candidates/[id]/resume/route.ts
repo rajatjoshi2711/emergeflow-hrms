@@ -23,6 +23,9 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     select: { resumeData: true, resumeMimeType: true, resumeFileName: true },
   });
   if (!candidate) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!candidate.resumeData) {
+    return NextResponse.json({ error: "This resume was deleted 60 days after the first round" }, { status: 410 });
+  }
 
   return new NextResponse(new Uint8Array(candidate.resumeData), {
     headers: fileResponseHeaders(candidate.resumeMimeType, candidate.resumeFileName, candidate.resumeMimeType === "application/pdf"),

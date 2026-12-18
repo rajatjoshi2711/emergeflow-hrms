@@ -26,6 +26,7 @@ export type CandidateRow = {
   name: string;
   position: string;
   resumeFileName: string;
+  resumeDeletedAt: string | null;
   createdAt: string;
   createdBy: string | null;
   interviews: InterviewRow[];
@@ -332,14 +333,20 @@ function CandidatePanel({ candidate, team, onClose }: { candidate: CandidateRow;
           </button>
         </div>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
-          <a
-            href={`/api/interviews/candidates/${candidate.id}/resume`}
-            target="_blank"
-            rel="noopener"
-            className="ef-btn ef-btn-secondary ef-btn-sm self-start"
-          >
-            <FileText size={16} /> {candidate.resumeFileName}
-          </a>
+          {candidate.resumeDeletedAt ? (
+            <p className="ef-caption" style={{ color: "var(--text-secondary)" }}>
+              Resume ({candidate.resumeFileName}) deleted 60 days after the first round.
+            </p>
+          ) : (
+            <a
+              href={`/api/interviews/candidates/${candidate.id}/resume`}
+              target="_blank"
+              rel="noopener"
+              className="ef-btn ef-btn-secondary ef-btn-sm self-start"
+            >
+              <FileText size={16} /> {candidate.resumeFileName}
+            </a>
+          )}
           {candidate.interviews.length === 0 && <p className="ef-small">No interviews yet.</p>}
           {candidate.interviews.map((interview) => (
             <InterviewCard key={interview.id} interview={interview} />

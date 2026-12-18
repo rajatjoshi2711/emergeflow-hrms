@@ -461,16 +461,18 @@ enum InterviewResult {
 }
 
 model Candidate {
-  id             String    @id @default(uuid())
-  name           String
-  position       String
-  resumeFileName String    @map("resume_file_name")
-  resumeMimeType String    @map("resume_mime_type")
-  resumeSize     Int       @map("resume_size")
-  resumeData     Bytes     @map("resume_data")
-  createdById    String?   @map("created_by_id")
-  createdBy      Employee? @relation("CandidateCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  id              String    @id @default(uuid())
+  name            String
+  position        String
+  resumeFileName  String    @map("resume_file_name")
+  resumeMimeType  String    @map("resume_mime_type")
+  resumeSize      Int       @map("resume_size")
+  // Deleted 60 days after the first round; the file name stays for the record.
+  resumeData      Bytes?    @map("resume_data")
+  resumeDeletedAt DateTime? @map("resume_deleted_at") @db.Timestamptz(3)
+  createdById     String?   @map("created_by_id")
+  createdBy       Employee? @relation("CandidateCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   interviews Interview[]
 
