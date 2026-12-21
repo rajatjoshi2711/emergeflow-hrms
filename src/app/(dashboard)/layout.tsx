@@ -55,6 +55,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         { href: "/admin/reimbursements", label: "Reimbursements", icon: "reimbursementAdmin", count: liveClaims },
         { href: "/admin/appraisals", label: "Appraisals", icon: "appraisalAdmin" },
         { href: "/admin/interviews", label: "Interviews", icon: "interviews" },
+        { href: "/admin/assets", label: "Assets", icon: "assets" },
       ],
     });
   }
@@ -69,6 +70,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         { href: "/admin/org-chart", label: "Org chart", icon: "orgChart" },
         { href: "/admin/holidays", label: "Holiday calendar", icon: "holidayAdmin" },
         { href: "/admin/interviews", label: "Interviews", icon: "interviews" },
+        { href: "/admin/assets", label: "Assets", icon: "assets" },
       ],
     });
   }

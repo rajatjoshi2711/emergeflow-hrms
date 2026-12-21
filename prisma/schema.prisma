@@ -87,6 +87,8 @@ model Employee {
   appraisals                Appraisal[]                @relation("AppraisalOwner")
   appraisalFeedbackSent     Appraisal[]                @relation("AppraisalSentBy")
   candidatesCreated         Candidate[]                @relation("CandidateCreatedBy")
+  assetsHeld                Asset[]                    @relation("AssetHolder")
+  assetsRecorded            Asset[]                    @relation("AssetRecordedBy")
   interviewsAssigned        Interview[]                @relation("InterviewInterviewer")
   interviewsCreated         Interview[]                @relation("InterviewCreatedBy")
 
@@ -507,4 +509,38 @@ model Interview {
   @@index([candidateId])
   @@index([interviewerId])
   @@map("interviews")
+}
+
+// ---------------------------------------------------------------------------
+// Assets issued to employees. Returned assets stay for the record.
+// ---------------------------------------------------------------------------
+enum AssetType {
+  laptop
+  monitor
+  mouse
+}
+
+model Asset {
+  id          String    @id @default(uuid())
+  type        AssetType
+  employeeId  String    @map("employee_id")
+  employee    Employee  @relation("AssetHolder", fields: [employeeId], references: [id])
+  company     String
+  // The company's own tag for the item, for example LAP-014.
+  assetCode   String    @map("asset_code")
+  // Laptops only.
+  modelSpecs  String?   @map("model_specs")
+  issuedOn    DateTime? @map("issued_on") @db.Date
+  vendorName  String?   @map("vendor_name")
+  cost        Decimal?  @db.Decimal(12, 2)
+  costPlusGst Boolean   @default(false) @map("cost_plus_gst")
+
+  recordedById String?   @map("recorded_by_id")
+  recordedBy   Employee? @relation("AssetRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  returnedAt   DateTime? @map("returned_at") @db.Timestamptz(3)
+
+  @@index([type, returnedAt])
+  @@index([employeeId])
+  @@map("assets")
 }

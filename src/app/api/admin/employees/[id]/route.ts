@@ -53,6 +53,14 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
     }
   }
 
+  const assetsOut = await prisma.asset.count({ where: { employeeId: id, returnedAt: null } });
+  if (assetsOut > 0) {
+    return NextResponse.json(
+      { error: `${employee.name} still has ${assetsOut} ${assetsOut === 1 ? "asset" : "assets"} issued. Mark them returned on Assets first.` },
+      { status: 409 },
+    );
+  }
+
   await prisma.$transaction([
     // Links from other people's records.
     prisma.employee.updateMany({ where: { assignedAdminId: id }, data: { assignedAdminId: null } }),
@@ -69,6 +77,7 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
     prisma.leaveBalance.deleteMany({ where: { employeeId: id } }),
     prisma.wfhBalance.deleteMany({ where: { employeeId: id } }),
     prisma.floatingHolidaySelection.deleteMany({ where: { employeeId: id } }),
+    prisma.asset.deleteMany({ where: { employeeId: id } }),
     prisma.reimbursementClaim.updateMany({ where: { decidedById: id, employeeId: { not: id } }, data: { decidedById: null } }),
     prisma.reimbursementClaim.deleteMany({ where: { employeeId: id } }),
     prisma.employee.delete({ where: { id } }),
