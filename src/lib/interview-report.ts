@@ -110,7 +110,7 @@ export async function buildInterviewReport(candidate: ReportCandidate, logoPng: 
     const h = 34;
     const w = (logo.width / logo.height) * h;
     page.drawImage(logo, { x: MARGIN, y: y - h, width: w, height: h });
-    y -= h + 22;
+    y -= h + 44;
   }
   text("Interview report", MARGIN, 22, bold, BLUE);
   const generated = `Generated ${formatInterviewTime(new Date())}`;
