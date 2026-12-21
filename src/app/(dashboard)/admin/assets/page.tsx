@@ -21,7 +21,7 @@ export default async function AssetsPage() {
         vendorName: true,
         cost: true,
         costPlusGst: true,
-        employee: { select: { name: true, employeeCode: true } },
+        employee: { select: { id: true, name: true, employeeCode: true } },
       },
     }),
     prisma.employee.findMany({
