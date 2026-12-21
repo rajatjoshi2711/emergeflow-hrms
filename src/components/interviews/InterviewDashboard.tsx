@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, FileText, Pencil, Trash2, X } from "lucide-react";
+import { Copy, FileDown, FileText, Pencil, Trash2, X } from "lucide-react";
 import { candidateStatus, formatInterviewTime, interviewLink, MAX_ROUND, RESULT_LABEL } from "@/lib/interviews";
 import type { InterviewResult } from "@/generated/prisma/enums";
 import { Panel } from "@/components/shell/PageHeader";
@@ -432,6 +432,12 @@ function CandidatePanel({ candidate, team, onClose }: { candidate: CandidateRow;
         </div>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
           {editing && <EditCandidate key={candidate.id} candidate={candidate} onDone={() => setEditing(false)} />}
+          <a
+            href={`/api/interviews/candidates/${candidate.id}/report`}
+            className="ef-btn ef-btn-primary ef-btn-sm self-start"
+          >
+            <FileDown size={16} /> Download interview report (PDF)
+          </a>
           {candidate.resumeDeletedAt ? (
             <p className="ef-caption" style={{ color: "var(--text-secondary)" }}>
               Resume ({candidate.resumeFileName}) deleted 60 days after the first round.
