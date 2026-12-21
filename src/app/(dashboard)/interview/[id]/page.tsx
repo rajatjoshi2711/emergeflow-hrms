@@ -38,6 +38,27 @@ export default async function InterviewFeedbackPage({ params }: { params: Promis
     );
   }
 
+  // Earlier rounds' submitted feedback, readable only while this form is still open.
+  const previousRounds =
+    interview.round > 1
+      ? await prisma.interview.findMany({
+          where: { candidateId: interview.candidate.id, round: { lt: interview.round }, submittedAt: { not: null } },
+          orderBy: [{ round: "asc" }, { submittedAt: "asc" }],
+          select: {
+            id: true,
+            round: true,
+            interviewerName: true,
+            scheduledAt: true,
+            codingQuestion: true,
+            codingComments: true,
+            communicationComments: true,
+            attitude: true,
+            generalComments: true,
+            result: true,
+          },
+        })
+      : [];
+
   return (
     <>
       <PageHeader
@@ -51,6 +72,7 @@ export default async function InterviewFeedbackPage({ params }: { params: Promis
         position={interview.candidate.position}
         round={interview.round}
         time={formatInterviewTime(interview.scheduledAt)}
+        previousRounds={previousRounds.map((p) => ({ ...p, time: formatInterviewTime(p.scheduledAt), scheduledAt: undefined }))}
       />
     </>
   );

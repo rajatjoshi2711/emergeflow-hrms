@@ -1,9 +1,88 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileText } from "lucide-react";
-import { MAX_FEEDBACK_LENGTH } from "@/lib/interviews";
+import { FileText, History, X } from "lucide-react";
+import { MAX_FEEDBACK_LENGTH, RESULT_LABEL, type InterviewResultCode } from "@/lib/interviews";
+
+export type PreviousRound = {
+  id: string;
+  round: number;
+  interviewerName: string;
+  time: string;
+  codingQuestion: string | null;
+  codingComments: string | null;
+  communicationComments: string | null;
+  attitude: string | null;
+  generalComments: string | null;
+  result: InterviewResultCode | null;
+};
+
+function Field({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div>
+      <p className="ef-caption font-semibold" style={{ color: "var(--text-secondary)" }}>
+        {label}
+      </p>
+      <p className="ef-small whitespace-pre-wrap">{value || "None"}</p>
+    </div>
+  );
+}
+
+function PreviousRoundsPanel({ rounds, onClose }: { rounds: PreviousRound[]; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="previous-rounds-title">
+      <div className="absolute inset-0" style={{ background: "rgba(15, 23, 42, 0.35)" }} onClick={onClose} />
+      <div className="relative flex h-full w-full max-w-xl flex-col bg-white" style={{ boxShadow: "var(--shadow-lg)" }}>
+        <div className="flex items-start justify-between gap-4 border-b p-5" style={{ borderColor: "var(--border)" }}>
+          <h2 id="previous-rounds-title" className="ef-panel-title">
+            Previous rounds
+          </h2>
+          <button type="button" onClick={onClose} className="ef-btn ef-btn-text ef-btn-sm" aria-label="Close">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
+          {rounds.length === 0 && <p className="ef-small">No feedback from earlier rounds has been submitted yet.</p>}
+          {rounds.map((r) => (
+            <div key={r.id} className="rounded-[var(--radius-card)] border p-4" style={{ borderColor: "var(--border)" }}>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="ef-body font-semibold">
+                    Round {r.round}: {r.interviewerName}
+                  </p>
+                  <p className="ef-caption">{r.time}</p>
+                </div>
+                {r.result && (
+                  <span
+                    className={`ef-badge ${
+                      r.result === "select" ? "ef-badge-success" : r.result === "reject" ? "ef-badge-danger" : "ef-badge-info"
+                    }`}
+                  >
+                    {RESULT_LABEL[r.result]}
+                  </span>
+                )}
+              </div>
+              <div className="mt-3 flex flex-col gap-3">
+                <Field label="Coding question asked" value={r.codingQuestion} />
+                <Field label="Coding knowledge" value={r.codingComments} />
+                <Field label="Communication" value={r.communicationComments} />
+                <Field label="Attitude" value={r.attitude} />
+                <Field label="General comments" value={r.generalComments} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function InterviewFeedbackForm({
   interviewId,
@@ -12,6 +91,7 @@ export function InterviewFeedbackForm({
   position,
   round,
   time,
+  previousRounds,
 }: {
   interviewId: string;
   candidateId: string;
@@ -19,7 +99,9 @@ export function InterviewFeedbackForm({
   position: string;
   round: number;
   time: string;
+  previousRounds: PreviousRound[];
 }) {
+  const [showPrevious, setShowPrevious] = useState(false);
   const router = useRouter();
   const [codingQuestion, setCodingQuestion] = useState("");
   const [codingComments, setCodingComments] = useState("");
@@ -92,14 +174,26 @@ export function InterviewFeedbackForm({
             <input className="ef-input" value={`Round ${round}`} readOnly disabled />
           </label>
         </div>
-        <a
-          href={`/api/interviews/candidates/${candidateId}/resume`}
-          target="_blank"
-          rel="noopener"
-          className="ef-btn ef-btn-secondary ef-btn-sm self-start"
-        >
-          <FileText size={16} /> View resume
-        </a>
+        <div className="flex flex-wrap gap-2">
+          <a
+            href={`/api/interviews/candidates/${candidateId}/resume`}
+            target="_blank"
+            rel="noopener"
+            className="ef-btn ef-btn-secondary ef-btn-sm"
+          >
+            <FileText size={16} /> View resume
+          </a>
+          <button
+            type="button"
+            className="ef-btn ef-btn-secondary ef-btn-sm"
+            onClick={() => setShowPrevious(true)}
+            disabled={round === 1}
+            title={round === 1 ? "This is the first round" : undefined}
+          >
+            <History size={16} /> View previous rounds
+          </button>
+        </div>
+        {showPrevious && <PreviousRoundsPanel rounds={previousRounds} onClose={() => setShowPrevious(false)} />}
 
         {area("Coding question asked", codingQuestion, setCodingQuestion, true)}
         {area("Coding knowledge", codingComments, setCodingComments, true)}
