@@ -24,6 +24,7 @@ export function AppraisalForm({
   const router = useRouter();
   const [accepted, setAccepted] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const [confidentialityConfirmed, setConfidentialityConfirmed] = useState(false);
   const [answers, setAnswers] = useState<AppraisalAnswers>(initialAnswers);
   const [dirty, setDirty] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -90,8 +91,8 @@ export function AppraisalForm({
       document.getElementById(`q-${empty[0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    if (!confirmed) {
-      setError("Tick the confirmation at the bottom before submitting.");
+    if (!confirmed || !confidentialityConfirmed) {
+      setError("Tick both confirmations at the bottom before submitting.");
       return;
     }
     if (!window.confirm("Submit your appraisal form? You won't be able to change it afterwards.")) return;
@@ -101,7 +102,7 @@ export function AppraisalForm({
       const response = await fetch(`/api/appraisals/${appraisalId}/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers, noAiConfirmed: true }),
+        body: JSON.stringify({ answers, noAiConfirmed: true, confidentialityConfirmed: true }),
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
@@ -215,6 +216,19 @@ export function AppraisalForm({
       <label className="ef-small flex items-start gap-2">
         <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-1" />
         <span>I confirm these answers are my own and I did not use any AI tool to write them.</span>
+      </label>
+
+      <label className="ef-small flex items-start gap-2">
+        <input
+          type="checkbox"
+          checked={confidentialityConfirmed}
+          onChange={(e) => setConfidentialityConfirmed(e.target.checked)}
+          className="mt-1"
+        />
+        <span>
+          I understand that the appraisal process is extremely confidential. I won&apos;t share any part of it anywhere,
+          respecting everyone&apos;s right to privacy.
+        </span>
       </label>
 
       {error && (

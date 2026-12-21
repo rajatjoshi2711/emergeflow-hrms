@@ -24,6 +24,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (body?.noAiConfirmed !== true) {
     return NextResponse.json({ error: "Confirm that you answered without using AI tools" }, { status: 400 });
   }
+  if (body?.confidentialityConfirmed !== true) {
+    return NextResponse.json({ error: "Confirm that you'll keep the appraisal process confidential" }, { status: 400 });
+  }
   const { answers, missing } = cleanAnswers(body?.answers);
   if (missing.length > 0) {
     return NextResponse.json(
