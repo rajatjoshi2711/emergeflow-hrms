@@ -185,8 +185,8 @@ export function TeamCalendar({
                 </span>
                 {people > 0 && (
                   <span
-                    className="rounded-full px-1.5 py-0.5 text-[11px] font-semibold sm:px-2 sm:text-xs"
-                    style={{ background: "var(--blue-500)", color: "white" }}
+                    className="flex h-5 min-w-5 items-center justify-center rounded-[4px] px-1 text-[11px] font-semibold sm:h-6 sm:min-w-6 sm:text-xs"
+                    style={{ background: "var(--neutral-700)", color: "white" }}
                     title={`${people} ${people === 1 ? "person" : "people"} on leave or WFH`}
                   >
                     {people}
