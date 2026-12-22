@@ -17,17 +17,20 @@ export type NotificationEmail = {
   details?: DetailRow[];
 };
 
+/** A 24px gap. Desktop Outlook ignores margins on tables, so the space has to be a row of its own. */
+const SPACER = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td height="24" style="height:24px;font-size:0;line-height:24px;mso-line-height-rule:exactly;">&nbsp;</td></tr></table>`;
+
 function renderDetails(rows: DetailRow[] | undefined): string {
   if (!rows || rows.length === 0) return "";
   const cells = rows
     .map(
       (row, i) => `<tr>
-            <td style="padding:9px 12px;font-size:13px;font-weight:600;color:#44546a;background:#f4f6f8;border-top:${i ? "1px solid #d2dae3" : "0"};width:46%;vertical-align:top;">${escapeHtml(row.label)}</td>
-            <td style="padding:9px 12px;font-size:14px;color:#111928;border-top:${i ? "1px solid #d2dae3" : "0"};vertical-align:top;">${escapeHtml(row.value)}</td>
+            <td style="padding:5px 12px;font-size:13px;line-height:18px;mso-line-height-rule:exactly;font-weight:600;color:#44546a;background:#f4f6f8;border-top:${i ? "1px solid #d2dae3" : "0"};width:46%;vertical-align:top;">${escapeHtml(row.label)}</td>
+            <td style="padding:5px 12px;font-size:14px;line-height:18px;mso-line-height-rule:exactly;color:#111928;border-top:${i ? "1px solid #d2dae3" : "0"};vertical-align:top;">${escapeHtml(row.value)}</td>
           </tr>`
     )
     .join("");
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #d2dae3;border-radius:10px;border-collapse:separate;overflow:hidden;margin:0 0 24px;">${cells}</table>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #d2dae3;border-radius:10px;border-collapse:separate;overflow:hidden;">${cells}</table>${SPACER}`;
 }
 
 function escapeHtml(text: string): string {
