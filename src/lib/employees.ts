@@ -52,6 +52,8 @@ export type CreateEmployeeInput = {
   joinDate: Date;
   /** Employee id of the approving admin. Required for non-admins. */
   assignedAdminId?: string | null;
+  /** New joiners complete the first-day checklist before using the portal. */
+  isNewJoiner?: boolean;
   /** Omit to have one generated. */
   password?: string;
 };
@@ -117,6 +119,7 @@ export async function createEmployee(input: CreateEmployeeInput): Promise<Create
       joinDate: input.joinDate,
       appraisalMonth: appraisalMonthFor(input.joinDate),
       assignedAdminId,
+      isNewJoiner: input.isNewJoiner ?? false,
       // A generated password is a one-time password: it must be replaced at first sign-in.
       mustChangePassword: generated,
     },

@@ -13,6 +13,7 @@ const createSchema = z.object({
   gender: z.enum(["female", "male"]),
   joinDate: z.string(),
   assignedAdminId: z.string().optional().nullable(),
+  isNewJoiner: z.boolean().optional().default(false),
 });
 
 export async function POST(request: Request) {

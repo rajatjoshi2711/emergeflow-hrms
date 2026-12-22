@@ -18,6 +18,7 @@ import {
   Award,
   UserSearch,
   Laptop,
+  ListChecks,
   House,
   LayoutDashboard,
   LogOut,
@@ -55,6 +56,7 @@ const ICONS = {
   appraisalAdmin: Award,
   interviews: UserSearch,
   assets: Laptop,
+  newJoiners: ListChecks,
 } satisfies Record<string, LucideIcon>;
 
 export type NavIcon = keyof typeof ICONS;

@@ -21,6 +21,7 @@ export function AdminEmployeeCreate({ admins, canCreateAdmin }: { admins: Direct
   const [gender, setGender] = useState<"" | "female" | "male">("");
   const [joinDate, setJoinDate] = useState(new Date().toISOString().slice(0, 10));
   const [assignedAdminId, setAssignedAdminId] = useState(admins[0]?.id ?? "");
+  const [isNewJoiner, setIsNewJoiner] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [created, setCreated] = useState<Created | null>(() => lastCreated);
@@ -49,6 +50,7 @@ export function AdminEmployeeCreate({ admins, canCreateAdmin }: { admins: Direct
           gender,
           joinDate,
           assignedAdminId: needsApprover ? assignedAdminId : null,
+          isNewJoiner,
         }),
       });
       const data = await response.json();
@@ -64,6 +66,7 @@ export function AdminEmployeeCreate({ admins, canCreateAdmin }: { admins: Direct
       setEmail("");
       setEmployeeCode("");
       setGender("");
+      setIsNewJoiner(false);
       router.refresh();
     } catch {
       setError("Could not reach the server. Try again.");
@@ -188,6 +191,16 @@ export function AdminEmployeeCreate({ admins, canCreateAdmin }: { admins: Direct
             </label>
           )}
         </div>
+
+        <label className="ef-small flex items-start gap-2">
+          <input type="checkbox" checked={isNewJoiner} onChange={(e) => setIsNewJoiner(e.target.checked)} className="mt-1" />
+          <span>
+            <span className="font-semibold">This is a new employee</span>
+            <span className="ef-caption block">
+              They complete the first-day checklist after their onboarding form, before they can use the portal. Track it on New joiners.
+            </span>
+          </span>
+        </label>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="ef-caption">

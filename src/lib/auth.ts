@@ -25,6 +25,8 @@ export type SessionPayload = {
   sv?: number;
   /** Set by getSession from the database, never stored in the cookie. */
   needsOnboarding?: boolean;
+  /** A new joiner who hasn't finished the first-day checklist. Set by getSession, like the above. */
+  needsChecklist?: boolean;
 };
 
 export async function createSessionToken(payload: SessionPayload): Promise<string> {
@@ -76,6 +78,8 @@ export async function getSession(): Promise<SessionPayload | null> {
       name: true,
       mustChangePassword: true,
       onboardedAt: true,
+      isNewJoiner: true,
+      checklistCompletedAt: true,
       sessionVersion: true,
     },
   });
@@ -94,6 +98,7 @@ export async function getSession(): Promise<SessionPayload | null> {
     name: employee.name,
     mustChangePassword: employee.mustChangePassword,
     needsOnboarding: employee.onboardedAt === null,
+    needsChecklist: employee.isNewJoiner && employee.checklistCompletedAt === null,
   };
 }
 

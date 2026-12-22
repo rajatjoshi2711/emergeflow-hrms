@@ -25,6 +25,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // New hires finish the onboarding form before anything else. The one-time password
   // comes first: the proxy keeps them on Account until it is replaced.
   if (!session.mustChangePassword && session.needsOnboarding) redirect("/onboarding");
+  // New joiners then finish the first-day checklist before anything else opens.
+  if (!session.mustChangePassword && session.needsChecklist) redirect("/onboarding/checklist");
 
   const groups: NavGroup[] = [];
 
@@ -50,6 +52,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         { href: "/admin/attendance", label: "Attendance today", icon: "attendance" },
         { href: "/admin/team-calendar", label: "Team calendar", icon: "teamCalendar" },
         { href: "/admin/people", label: "People", icon: "people" },
+        { href: "/admin/new-joiners", label: "New joiners", icon: "newJoiners" },
         { href: "/admin/org-chart", label: "Org chart", icon: "orgChart" },
         { href: "/admin/holidays", label: "Holiday calendar", icon: "holidayAdmin" },
         { href: "/admin/reimbursements", label: "Reimbursements", icon: "reimbursementAdmin", count: liveClaims },
@@ -67,6 +70,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         { href: "/hr", label: "Attendance today", icon: "attendance" },
         { href: "/admin/team-calendar", label: "Team calendar", icon: "teamCalendar" },
         { href: "/admin/people", label: "People", icon: "people" },
+        { href: "/admin/new-joiners", label: "New joiners", icon: "newJoiners" },
         { href: "/admin/org-chart", label: "Org chart", icon: "orgChart" },
         { href: "/admin/holidays", label: "Holiday calendar", icon: "holidayAdmin" },
         { href: "/admin/interviews", label: "Interviews", icon: "interviews" },

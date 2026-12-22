@@ -84,7 +84,7 @@ export async function proxy(request: NextRequest) {
   // HR also manages People and the holiday calendar, and sees the team calendar and org chart.
   const isHrSharedAdminPage =
     role === "hr" &&
-    ["/admin/people", "/admin/holidays", "/admin/team-calendar", "/admin/org-chart", "/admin/interviews", "/admin/assets"].some((p) => pathname.startsWith(p));
+    ["/admin/people", "/admin/holidays", "/admin/team-calendar", "/admin/org-chart", "/admin/interviews", "/admin/assets", "/admin/new-joiners"].some((p) => pathname.startsWith(p));
 
   if (!isOwnArea && !isSharedEmployeeView && !isHrSharedAdminPage) {
     return NextResponse.redirect(new URL(allowedPrefix ?? "/login", request.url));
