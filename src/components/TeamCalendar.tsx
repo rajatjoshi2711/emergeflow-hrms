@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { formatDate, LEAVE_LABEL } from "@/lib/format";
@@ -39,15 +40,32 @@ function monthParam(year: number, month: number) {
 export function TeamCalendar({
   year,
   month,
-  entries,
+  entries: allEntries,
+  employees,
   holidays,
 }: {
   year: number;
   month: number;
   entries: CalendarEntry[];
+  employees: { name: string; employeeCode: string }[];
   holidays: { date: string; name: string }[];
 }) {
   const [selected, setSelected] = useState<string | null>(null);
+  // Employee ID of the one person to show, or "" for everyone. Kept in the address so it
+  // survives changing month and refreshing.
+  const requested = useSearchParams().get("employee") ?? "";
+  const person = employees.some((e) => e.employeeCode === requested) ? requested : "";
+  const calendarHref = (forMonth: string | null, employee = person) => {
+    const params = new URLSearchParams();
+    if (forMonth) params.set("month", forMonth);
+    if (employee) params.set("employee", employee);
+    return `?${params}`;
+  };
+  const entries = useMemo(
+    () => (person ? allEntries.filter((e) => e.employeeCode === person) : allEntries),
+    [allEntries, person]
+  );
+  const personName = employees.find((e) => e.employeeCode === person)?.name;
 
   const byDate = useMemo(() => {
     const map = new Map<string, CalendarEntry[]>();
@@ -84,17 +102,29 @@ export function TeamCalendar({
   const selectedEntries = selected ? byDate.get(selected) ?? [] : [];
 
   return (
+    <div className="flex flex-col gap-4">
+    <label className="ef-label w-full sm:max-w-xs">
+      Employee
+      <select className="ef-input" value={person} onChange={(e) => window.history.replaceState(null, "", calendarHref(monthParam(year, month), e.target.value))}>
+        <option value="">All employees</option>
+        {employees.map((e) => (
+          <option key={e.employeeCode} value={e.employeeCode}>
+            {e.name} ({e.employeeCode})
+          </option>
+        ))}
+      </select>
+    </label>
     <section className="ef-panel overflow-hidden">
       <header className="ef-panel-header flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Link href={`?month=${monthParam(year, month - 1)}`} className="ef-btn ef-btn-text ef-btn-sm" aria-label="Previous month">
+          <Link href={calendarHref(monthParam(year, month - 1))} className="ef-btn ef-btn-text ef-btn-sm" aria-label="Previous month">
             <ChevronLeft size={18} />
           </Link>
           <h2 className="ef-panel-title min-w-40 text-center">{monthTitle}</h2>
-          <Link href={`?month=${monthParam(year, month + 1)}`} className="ef-btn ef-btn-text ef-btn-sm" aria-label="Next month">
+          <Link href={calendarHref(monthParam(year, month + 1))} className="ef-btn ef-btn-text ef-btn-sm" aria-label="Next month">
             <ChevronRight size={18} />
           </Link>
-          <Link href="?" className="ef-btn ef-btn-secondary ef-btn-sm">
+          <Link href={calendarHref(null)} className="ef-btn ef-btn-secondary ef-btn-sm">
             Today
           </Link>
         </div>
@@ -212,7 +242,7 @@ export function TeamCalendar({
             <div className="flex-1 overflow-y-auto p-5">
               {selectedEntries.length === 0 ? (
                 <p className="ef-small" style={{ color: "var(--text-secondary)" }}>
-                  Nobody is on leave or WFH on this day.
+                  {personName ?? "Nobody"} is {personName ? "not " : ""}on leave or WFH on this day.
                 </p>
               ) : (
                 <ul className="flex flex-col gap-3">
@@ -257,5 +287,6 @@ export function TeamCalendar({
         </div>
       )}
     </section>
+    </div>
   );
 }

@@ -22,7 +22,7 @@ export default async function TeamCalendarPage({ searchParams }: { searchParams:
   const active = ["pending", "approved"] as const;
   const person = { select: { name: true, employeeCode: true } };
 
-  const [leaveDays, wfh, holidays] = await Promise.all([
+  const [leaveDays, wfh, holidays, employees] = await Promise.all([
     prisma.leaveRequestDay.findMany({
       where: {
         leaveDate: { gte: start, lt: end },
@@ -35,6 +35,11 @@ export default async function TeamCalendarPage({ searchParams }: { searchParams:
       include: { employee: person },
     }),
     prisma.holiday.findMany({ where: { holidayDate: { gte: start, lt: end }, holidayType: "fixed" } }),
+    prisma.employee.findMany({
+      where: { status: "active" },
+      orderBy: { name: "asc" },
+      select: { name: true, employeeCode: true },
+    }),
   ]);
 
   const entries: CalendarEntry[] = [
@@ -70,6 +75,7 @@ export default async function TeamCalendarPage({ searchParams }: { searchParams:
         year={year}
         month={month}
         entries={entries}
+        employees={employees}
         holidays={holidays.map((h) => ({ date: h.holidayDate.toISOString().slice(0, 10), name: h.name }))}
       />
     </>
