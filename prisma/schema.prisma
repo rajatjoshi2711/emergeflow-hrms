@@ -539,6 +539,8 @@ model Asset {
   vendorName  String?   @map("vendor_name")
   cost        Decimal?  @db.Decimal(12, 2)
   costPlusGst Boolean   @default(false) @map("cost_plus_gst")
+  // Optional, any type.
+  note        String?
 
   recordedById String?   @map("recorded_by_id")
   recordedBy   Employee? @relation("AssetRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)

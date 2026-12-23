@@ -7,6 +7,7 @@ import {
   ASSET_LABEL,
   ASSET_TYPES,
   MAX_ASSET_TEXT,
+  MAX_NOTE_LENGTH,
   MAX_SPECS_LENGTH,
   type AssetTypeCode,
 } from "@/lib/assets";
@@ -23,6 +24,7 @@ export type AssetRow = {
   vendorName: string | null;
   cost: string | null;
   costPlusGst: boolean;
+  note: string | null;
   employee: { id: string; name: string; employeeCode: string };
 };
 
@@ -200,6 +202,20 @@ function AssetForm({
         </>
       )}
 
+      <label className="ef-label">
+        <span>
+          Note<span className="ef-caption"> (optional)</span>
+        </span>
+        <textarea
+          name="note"
+          className="ef-input"
+          rows={2}
+          defaultValue={asset?.note ?? undefined}
+          maxLength={MAX_NOTE_LENGTH}
+          placeholder="For example, charger and bag included"
+        />
+      </label>
+
       {error && (
         <p className="ef-small" role="alert" style={{ color: "var(--danger)" }}>
           {error}
@@ -365,6 +381,7 @@ export function AssetDashboard({
           a.assetCode,
           a.modelSpecs ?? "",
           a.vendorName ?? "",
+          a.note ?? "",
         ].some((v) => v.toLowerCase().includes(q)),
       )
     : ofType;
@@ -430,6 +447,7 @@ export function AssetDashboard({
                     <th>Cost</th>
                   </>
                 )}
+                <th>Note</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -461,6 +479,7 @@ export function AssetDashboard({
                       </td>
                     </>
                   )}
+                  <td className="whitespace-pre-wrap">{a.note || "-"}</td>
                   <td>
                     <div className="flex flex-wrap gap-2">
                       <button

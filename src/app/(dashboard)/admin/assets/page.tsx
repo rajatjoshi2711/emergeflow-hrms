@@ -21,6 +21,7 @@ export default async function AssetsPage() {
         vendorName: true,
         cost: true,
         costPlusGst: true,
+        note: true,
         employee: { select: { id: true, name: true, employeeCode: true } },
       },
     }),
