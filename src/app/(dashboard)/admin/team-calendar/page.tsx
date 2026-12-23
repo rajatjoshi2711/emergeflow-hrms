@@ -22,7 +22,7 @@ export default async function TeamCalendarPage({ searchParams }: { searchParams:
   const active = ["pending", "approved"] as const;
   const person = { select: { name: true, employeeCode: true } };
 
-  const [leaveDays, wfh, holidays, employees] = await Promise.all([
+  const [leaveDays, wfh, floating, holidays, employees] = await Promise.all([
     prisma.leaveRequestDay.findMany({
       where: {
         leaveDate: { gte: start, lt: end },
@@ -34,7 +34,15 @@ export default async function TeamCalendarPage({ searchParams }: { searchParams:
       where: { wfhDate: { gte: start, lt: end }, status: { in: [...active] }, employee: { status: "active" } },
       include: { employee: person },
     }),
-    prisma.holiday.findMany({ where: { holidayDate: { gte: start, lt: end }, holidayType: "fixed" } }),
+    prisma.floatingHolidaySelection.findMany({
+      where: {
+        holiday: { holidayDate: { gte: start, lt: end } },
+        status: { in: [...active] },
+        employee: { status: "active" },
+      },
+      include: { employee: person, holiday: { select: { name: true, holidayDate: true } } },
+    }),
+    prisma.holiday.findMany({ where: { holidayDate: { gte: start, lt: end } }, orderBy: { name: "asc" } }),
     prisma.employee.findMany({
       where: { status: "active" },
       orderBy: { name: "asc" },
@@ -63,20 +71,34 @@ export default async function TeamCalendarPage({ searchParams }: { searchParams:
       employeeCode: w.employee.employeeCode,
       reason: w.kind === "menstrual" ? "" : w.reason,
     })),
+    ...floating.map((f) => ({
+      id: `${f.employeeId}-${f.holidayId}`,
+      date: f.holiday.holidayDate.toISOString().slice(0, 10),
+      kind: "floating_holiday" as const,
+      status: f.status as "pending" | "approved",
+      dayPart: "full" as const,
+      name: f.employee.name,
+      employeeCode: f.employee.employeeCode,
+      reason: f.holiday.name,
+    })),
   ];
 
   return (
     <>
       <PageHeader
         title="Team calendar"
-        description="Everyone's leave and WFH for the month, approved and still waiting for approval."
+        description="Everyone's leave, WFH and floating holidays for the month, approved and still waiting for approval."
       />
       <TeamCalendar
         year={year}
         month={month}
         entries={entries}
         employees={employees}
-        holidays={holidays.map((h) => ({ date: h.holidayDate.toISOString().slice(0, 10), name: h.name }))}
+        holidays={holidays.map((h) => ({
+          date: h.holidayDate.toISOString().slice(0, 10),
+          name: h.name,
+          floating: h.holidayType === "floating",
+        }))}
       />
     </>
   );

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { formatDate, LEAVE_LABEL } from "@/lib/format";
 
-export type EntryKind = "planned" | "unplanned" | "unpaid" | "carried_forward" | "wfh" | "wfh_menstrual";
+export type EntryKind = "planned" | "unplanned" | "unpaid" | "carried_forward" | "wfh" | "wfh_menstrual" | "floating_holiday";
 
 export type CalendarEntry = {
   id: string;
@@ -27,8 +27,9 @@ const KIND_STYLE: Record<EntryKind, { label: string; color: string; soft: string
   carried_forward: { label: LEAVE_LABEL.carried_forward, color: "var(--blue-800)", soft: "var(--info-soft)" },
   wfh: { label: "WFH", color: "var(--green-600)", soft: "var(--success-soft)" },
   wfh_menstrual: { label: "Menstrual WFH", color: "var(--warning)", soft: "var(--warning-soft)" },
+  floating_holiday: { label: "Floating holiday", color: "var(--green-800)", soft: "var(--green-100)" },
 };
-const KIND_ORDER: EntryKind[] = ["planned", "carried_forward", "unplanned", "unpaid", "wfh", "wfh_menstrual"];
+const KIND_ORDER: EntryKind[] = ["planned", "carried_forward", "unplanned", "unpaid", "floating_holiday", "wfh", "wfh_menstrual"];
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const PART_LABEL = { full: "Full day", first_half: "First half", second_half: "Second half" };
 
@@ -48,7 +49,7 @@ export function TeamCalendar({
   month: number;
   entries: CalendarEntry[];
   employees: { name: string; employeeCode: string }[];
-  holidays: { date: string; name: string }[];
+  holidays: { date: string; name: string; floating: boolean }[];
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   // Employee ID of the one person to show, or "" for everyone. Kept in the address so it
@@ -75,7 +76,15 @@ export function TeamCalendar({
     }
     return map;
   }, [entries]);
-  const holidayByDate = useMemo(() => new Map(holidays.map((h) => [h.date, h.name])), [holidays]);
+  // Fixed holidays close the office; floating ones are ordinary working days unless someone picks them.
+  const { fixedDates, holidayByDate } = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const h of holidays) {
+      const name = h.floating ? `${h.name} (floating)` : h.name;
+      names.set(h.date, names.has(h.date) ? `${names.get(h.date)}, ${name}` : name);
+    }
+    return { fixedDates: new Set(holidays.filter((h) => !h.floating).map((h) => h.date)), holidayByDate: names };
+  }, [holidays]);
 
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const leadingBlanks = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
@@ -159,6 +168,7 @@ export function TeamCalendar({
           const people = new Set(list.map((e) => e.employeeCode)).size;
           const weekend = i % 7 >= 5;
           const holiday = holidayByDate.get(date);
+          const dayOff = weekend || fixedDates.has(date);
           const counts = KIND_ORDER.map((k) => ({ k, n: list.filter((e) => e.kind === k).length })).filter((c) => c.n);
           return (
             <button
@@ -168,9 +178,9 @@ export function TeamCalendar({
               className="flex min-h-16 min-w-0 flex-col gap-1 overflow-hidden border-b border-r p-1 text-left transition-colors hover:bg-[var(--blue-50)] sm:min-h-24 sm:p-2"
               style={{
                 borderColor: "var(--border-subtle)",
-                background: selected === date ? "var(--blue-50)" : weekend || holiday ? "var(--bg-subtle)" : undefined,
+                background: selected === date ? "var(--blue-50)" : dayOff ? "var(--bg-subtle)" : undefined,
               }}
-              aria-label={`${formatDate(date)}: ${people} ${people === 1 ? "person" : "people"} on leave or WFH`}
+              aria-label={`${formatDate(date)}: ${people} ${people === 1 ? "person" : "people"} on leave, WFH or floating holiday`}
             >
               <div className="flex flex-wrap items-start justify-between gap-1">
                 <span
@@ -178,7 +188,7 @@ export function TeamCalendar({
                   style={
                     date === today
                       ? { background: "var(--blue-500)", color: "white" }
-                      : { color: weekend || holiday ? "var(--text-secondary)" : "var(--text-primary)" }
+                      : { color: dayOff ? "var(--text-secondary)" : "var(--text-primary)" }
                   }
                 >
                   {Number(date.slice(8))}
@@ -187,7 +197,7 @@ export function TeamCalendar({
                   <span
                     className="flex h-5 min-w-5 items-center justify-center rounded-[4px] px-1 text-[11px] font-semibold sm:h-6 sm:min-w-6 sm:text-xs"
                     style={{ background: "var(--neutral-700)", color: "white" }}
-                    title={`${people} ${people === 1 ? "person" : "people"} on leave or WFH`}
+                    title={`${people} ${people === 1 ? "person" : "people"} on leave, WFH or floating holiday`}
                   >
                     {people}
                   </span>
@@ -232,7 +242,7 @@ export function TeamCalendar({
                 </h2>
                 <p className="ef-caption">
                   {holidayByDate.get(selected) ? `${holidayByDate.get(selected)}. ` : ""}
-                  {new Set(selectedEntries.map((e) => e.employeeCode)).size} on leave or WFH
+                  {new Set(selectedEntries.map((e) => e.employeeCode)).size} on leave, WFH or floating holiday
                 </p>
               </div>
               <button type="button" onClick={() => setSelected(null)} className="ef-btn ef-btn-text ef-btn-sm" aria-label="Close">
@@ -242,7 +252,7 @@ export function TeamCalendar({
             <div className="flex-1 overflow-y-auto p-5">
               {selectedEntries.length === 0 ? (
                 <p className="ef-small" style={{ color: "var(--text-secondary)" }}>
-                  {personName ?? "Nobody"} is {personName ? "not " : ""}on leave or WFH on this day.
+                  {personName ?? "Nobody"} is {personName ? "not " : ""}on leave, WFH or floating holiday on this day.
                 </p>
               ) : (
                 <ul className="flex flex-col gap-3">
@@ -270,7 +280,7 @@ export function TeamCalendar({
                           <span className="font-medium" style={{ color: style.color }}>
                             {style.label}
                           </span>
-                          {e.kind !== "wfh" && e.kind !== "wfh_menstrual" && ` · ${PART_LABEL[e.dayPart]}`}
+                          {e.kind !== "wfh" && e.kind !== "wfh_menstrual" && e.kind !== "floating_holiday" && ` · ${PART_LABEL[e.dayPart]}`}
                         </p>
                         {e.reason && (
                           <p className="ef-caption mt-1" style={{ color: "var(--text-secondary)" }}>
