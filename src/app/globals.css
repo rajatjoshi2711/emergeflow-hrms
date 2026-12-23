@@ -479,6 +479,19 @@ textarea.ef-input {
 .ef-table tr:last-child td {
   border-bottom: none;
 }
+/* Never wider than its panel: columns share the width and cells cut long text short. */
+.ef-table-fit {
+  table-layout: fixed;
+}
+.ef-table-fit th,
+.ef-table-fit td {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.ef-table-fit th:first-child,
+.ef-table-fit td:first-child {
+  padding-left: 20px;
+}
 .ef-table tbody tr:hover td {
   background: var(--neutral-25);
 }

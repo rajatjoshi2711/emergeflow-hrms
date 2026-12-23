@@ -264,7 +264,31 @@ function AssetForm({
   );
 }
 
-function EditAssetDrawer({
+function Detail({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div className="border-b py-3" style={{ borderColor: "var(--border)" }}>
+      <dt className="ef-caption" style={{ color: "var(--text-secondary)" }}>
+        {label}
+      </dt>
+      <dd className="ef-small mt-0.5 whitespace-pre-wrap break-words">
+        {value || "-"}
+      </dd>
+    </div>
+  );
+}
+
+function costText(asset: AssetRow): string {
+  if (!asset.cost) return "";
+  return `${formatAmount(asset.cost)}${asset.costPlusGst ? " + GST" : ""}`;
+}
+
+/** "04 September 2026" as "04 Sep 2026", so it fits its column. */
+function shortDate(date: string): string {
+  return formatDate(date).replace(/([A-Za-z]{3})[a-z]+/, "$1");
+}
+
+/** Everything about one asset, with Edit and Return. */
+function AssetDrawer({
   asset,
   employees,
   onClose,
@@ -273,6 +297,9 @@ function EditAssetDrawer({
   employees: EmployeeOption[];
   onClose: () => void;
 }) {
+  const [editing, setEditing] = useState(false);
+  const label = ASSET_LABEL[asset.type];
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -284,7 +311,7 @@ function EditAssetDrawer({
       className="fixed inset-0 z-50 flex justify-end"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="edit-asset-title"
+      aria-labelledby="asset-title"
     >
       <div
         className="absolute inset-0"
@@ -299,9 +326,10 @@ function EditAssetDrawer({
           className="flex items-start justify-between gap-4 border-b p-5"
           style={{ borderColor: "var(--border)" }}
         >
-          <div>
-            <h2 id="edit-asset-title" className="ef-panel-title">
-              Edit {ASSET_LABEL[asset.type].toLowerCase()} {asset.assetCode}
+          <div className="min-w-0">
+            <h2 id="asset-title" className="ef-panel-title break-words">
+              {editing ? "Edit " : ""}
+              {editing ? label.toLowerCase() : label} {asset.assetCode}
             </h2>
             <p className="ef-caption">Issued to {asset.employee.name}</p>
           </div>
@@ -314,16 +342,63 @@ function EditAssetDrawer({
             <X size={18} />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-5">
-          <AssetForm
-            type={asset.type}
-            employees={employees}
-            asset={asset}
-            onDone={onClose}
-          />
-        </div>
+        {editing ? (
+          <div className="flex-1 overflow-y-auto p-5">
+            <AssetForm
+              type={asset.type}
+              employees={employees}
+              asset={asset}
+              onDone={() => setEditing(false)}
+            />
+          </div>
+        ) : (
+          <>
+            <dl className="flex-1 overflow-y-auto px-5 py-2">
+              <Detail
+                label="Employee"
+                value={`${asset.employee.name} (${asset.employee.employeeCode})`}
+              />
+              <Detail label="Company" value={asset.company} />
+              <Detail label={`${label} ID`} value={asset.assetCode} />
+              {asset.type === "laptop" && (
+                <>
+                  <Detail label="Model and specs" value={asset.modelSpecs} />
+                  <Detail
+                    label="Date issued"
+                    value={asset.issuedOn && formatDate(asset.issuedOn)}
+                  />
+                  <Detail label="Vendor" value={asset.vendorName} />
+                  <Detail label="Cost" value={costText(asset)} />
+                </>
+              )}
+              <Detail label="Note" value={asset.note} />
+            </dl>
+            <div
+              className="flex gap-2 border-t p-5"
+              style={{ borderColor: "var(--border)" }}
+            >
+              <button
+                type="button"
+                className="ef-btn ef-btn-primary ef-btn-sm"
+                onClick={() => setEditing(true)}
+              >
+                <Pencil size={14} /> Edit
+              </button>
+              <ReturnButton asset={asset} />
+            </div>
+          </>
+        )}
       </div>
     </div>
+  );
+}
+
+/** One line per cell (two on phones); the rest is in the side panel. */
+function Cell({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="line-clamp-2 sm:line-clamp-1 sm:break-all">
+      {children}
+    </span>
   );
 }
 
@@ -369,7 +444,9 @@ export function AssetDashboard({
 }) {
   const [tab, setTab] = useState<AssetTypeCode>("laptop");
   const [query, setQuery] = useState("");
-  const [editing, setEditing] = useState<AssetRow | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  // Looked up each time, so the panel shows saved edits and closes once returned.
+  const open = assets.find((a) => a.id === openId);
   const q = query.trim().toLowerCase();
   const ofType = assets.filter((a) => a.type === tab);
   const shown = q
@@ -389,7 +466,7 @@ export function AssetDashboard({
   return (
     <div className="flex flex-col gap-6">
       <div
-        className="flex gap-1 overflow-x-auto border-b"
+        className="flex gap-1 overflow-x-auto overflow-y-hidden border-b"
         style={{ borderColor: "var(--border)" }}
         role="tablist"
       >
@@ -433,65 +510,73 @@ export function AssetDashboard({
               : "Nothing matches."}
           </p>
         ) : (
-          <table className="ef-table">
+          <table className="ef-table ef-table-fit">
             <thead>
               <tr>
-                <th>Employee</th>
-                <th>Company</th>
-                <th>{ASSET_LABEL[tab]} ID</th>
-                {tab === "laptop" && (
+                <th className={tab === "laptop" ? "w-[18%]" : "w-[25%]"}>
+                  Employee
+                </th>
+                <th className={tab === "laptop" ? "w-[11%]" : "w-[20%]"}>
+                  Company
+                </th>
+                <th className={tab === "laptop" ? "w-[150px]" : "w-[20%]"}>
+                  {ASSET_LABEL[tab]} ID
+                </th>
+                {tab === "laptop" ? (
                   <>
                     <th>Model and specs</th>
-                    <th>Issued</th>
-                    <th>Vendor</th>
-                    <th>Cost</th>
+                    <th className="w-[120px] max-xl:hidden">Issued</th>
+                    <th className="w-[12%] max-xl:hidden">Vendor</th>
+                    <th className="w-[165px] max-md:hidden">Cost</th>
                   </>
+                ) : (
+                  <th>Note</th>
                 )}
-                <th>Note</th>
-                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((a) => (
-                <tr key={a.id}>
+                <tr
+                  key={a.id}
+                  className="cursor-pointer"
+                  onClick={() => setOpenId(a.id)}
+                >
                   <td>
-                    <span className="font-medium">{a.employee.name}</span>{" "}
-                    <span className="ef-caption">
-                      {a.employee.employeeCode}
-                    </span>
+                    <button
+                      type="button"
+                      className="block w-full truncate text-right font-semibold sm:text-left"
+                      style={{ color: "var(--blue-500)" }}
+                      title={a.employee.name}
+                    >
+                      {a.employee.name}
+                    </button>
                   </td>
-                  <td>{a.company}</td>
-                  <td className="whitespace-nowrap">{a.assetCode}</td>
-                  {tab === "laptop" && (
+                  <td>
+                    <Cell>{a.company}</Cell>
+                  </td>
+                  <td>
+                    <Cell>{a.assetCode}</Cell>
+                  </td>
+                  {tab === "laptop" ? (
                     <>
-                      <td className="min-w-[200px] whitespace-pre-wrap">
-                        {a.modelSpecs}
+                      <td>
+                        <Cell>{a.modelSpecs}</Cell>
                       </td>
-                      <td className="whitespace-nowrap">
-                        {a.issuedOn ? formatDate(a.issuedOn) : ""}
+                      <td className="max-xl:hidden">
+                        <Cell>{a.issuedOn && shortDate(a.issuedOn)}</Cell>
                       </td>
-                      <td>{a.vendorName}</td>
-                      <td className="whitespace-nowrap">
-                        {a.cost ? formatAmount(a.cost) : ""}
-                        {a.costPlusGst && (
-                          <span className="ef-caption"> + GST</span>
-                        )}
+                      <td className="max-xl:hidden">
+                        <Cell>{a.vendorName}</Cell>
+                      </td>
+                      <td className="max-md:hidden">
+                        <Cell>{costText(a)}</Cell>
                       </td>
                     </>
+                  ) : (
+                    <td>
+                      <Cell>{a.note || "-"}</Cell>
+                    </td>
                   )}
-                  <td className="whitespace-pre-wrap">{a.note || "-"}</td>
-                  <td>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        className="ef-btn ef-btn-secondary ef-btn-sm"
-                        onClick={() => setEditing(a)}
-                      >
-                        <Pencil size={14} /> Edit
-                      </button>
-                      <ReturnButton asset={a} />
-                    </div>
-                  </td>
                 </tr>
               ))}
             </tbody>
@@ -499,12 +584,12 @@ export function AssetDashboard({
         )}
       </Panel>
 
-      {editing && (
-        <EditAssetDrawer
-          key={editing.id}
-          asset={editing}
+      {open && (
+        <AssetDrawer
+          key={open.id}
+          asset={open}
           employees={employees}
-          onClose={() => setEditing(null)}
+          onClose={() => setOpenId(null)}
         />
       )}
     </div>
