@@ -187,8 +187,25 @@ export function earliestLeaveDate(today: Date): Date {
 /** A floating holiday must be requested at least this many days before it falls. */
 export const FLOATING_MIN_NOTICE_DAYS = 7;
 
-/** True when the holiday is at least a week away from today (both UTC calendar days). */
+/**
+ * One-off exceptions: the holiday, and the last day it can be requested. The app went live
+ * on 31 December 2026, too late to give a week's notice for New Year 2027.
+ */
+const FLOATING_LATE_REQUESTS: Record<string, string> = { "2027-01-01": "2027-01-06" };
+
+/** The last day a late request is accepted for this holiday, or null when the usual notice applies. */
+export function floatingLateRequestUntil(holidayDate: Date): Date | null {
+  const until = FLOATING_LATE_REQUESTS[dayKey(holidayDate)];
+  return until ? new Date(`${until}T00:00:00.000Z`) : null;
+}
+
+/**
+ * True when the holiday can still be requested today (both UTC calendar days): at least a
+ * week ahead, or up to its late-request date when it has one.
+ */
 export function hasFloatingNotice(holidayDate: Date, today: Date): boolean {
+  const lateUntil = floatingLateRequestUntil(holidayDate);
+  if (lateUntil) return today.getTime() <= lateUntil.getTime();
   const latest = new Date(today);
   latest.setUTCDate(latest.getUTCDate() + FLOATING_MIN_NOTICE_DAYS);
   return holidayDate.getTime() >= latest.getTime();

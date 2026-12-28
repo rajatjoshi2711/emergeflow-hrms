@@ -1,7 +1,8 @@
 import { todayInIndia } from "@/lib/today";
 import { prisma, withEmployeeLock, type Db } from "@/lib/db";
 import { canDecideFor } from "@/lib/leave";
-import { FLOATING_MIN_NOTICE_DAYS, floatingHolidayAllowance, hasFloatingNotice } from "@/lib/leave-rules";
+import { formatDate } from "@/lib/format";
+import { FLOATING_MIN_NOTICE_DAYS, floatingHolidayAllowance, floatingLateRequestUntil, hasFloatingNotice } from "@/lib/leave-rules";
 
 export async function getHolidaysForYear(year: number) {
   return prisma.holiday.findMany({
@@ -40,7 +41,7 @@ export async function floatingAllowanceFor(employeeId: string, year: number, db:
 }
 
 /**
- * Requests a floating holiday. It needs a week's notice and goes to the person's
+ * Requests a floating holiday. It needs a week's notice (bar one-off exceptions) and goes to the person's
  * approving admin, like leave. Someone with no approver (an admin) is approved at once.
  */
 export async function selectFloatingHoliday(
@@ -70,10 +71,13 @@ async function selectFloatingHolidayLocked(
   const year = holiday.applicableYear;
 
   if (!hasFloatingNotice(holiday.holidayDate, startOfTodayUtc())) {
+    const lateUntil = floatingLateRequestUntil(holiday.holidayDate);
     return {
       ok: false,
       status: 400,
-      error: `Floating holidays must be requested at least ${FLOATING_MIN_NOTICE_DAYS} days before the day`,
+      error: lateUntil
+        ? `Requests for this floating holiday closed on ${formatDate(lateUntil)}`
+        : `Floating holidays must be requested at least ${FLOATING_MIN_NOTICE_DAYS} days before the day`,
     };
   }
 

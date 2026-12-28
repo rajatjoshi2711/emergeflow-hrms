@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { HolidayModel } from "@/generated/prisma/models/Holiday";
 import { Panel } from "@/components/shell/PageHeader";
 import { formatDate } from "@/lib/format";
-import { FLOATING_MIN_NOTICE_DAYS, hasFloatingNotice } from "@/lib/leave-rules";
+import { FLOATING_MIN_NOTICE_DAYS, floatingLateRequestUntil, hasFloatingNotice } from "@/lib/leave-rules";
 
 type Selection = { holidayId: string; status: string };
 
@@ -41,9 +41,13 @@ export function HolidayCalendar({
   async function toggle(holidayId: string, selected: boolean) {
     const holiday = floatingHolidays.find((h) => h.id === holidayId);
     const label = holiday ? `${holiday.name} on ${formatDate(holiday.holidayDate)}` : "this floating holiday";
+    const upcoming = !holiday || new Date(holiday.holidayDate).getTime() > today.getTime();
+    const withdrawal = upcoming
+      ? "You can withdraw it any time before the day."
+      : "You can't withdraw it afterwards, because the day has already started or passed.";
     const message = selected
       ? `Withdraw ${label}? It frees up one of your floating holidays.`
-      : `Apply for ${label}? It goes to your approver, and counts towards your ${cap} floating holiday${cap === 1 ? "" : "s"} this year. You can withdraw it any time before the day.`;
+      : `Apply for ${label}? It goes to your approver, and counts towards your ${cap} floating holiday${cap === 1 ? "" : "s"} this year. ${withdrawal}`;
     if (!window.confirm(message)) return;
     setActingId(holidayId);
     setError(null);
@@ -133,6 +137,7 @@ export function HolidayCalendar({
                 const passed = holidayDate.getTime() < today.getTime();
                 // Withdrawal is only allowed before the holiday date itself.
                 const canWithdraw = holidayDate.getTime() > today.getTime();
+                const lateUntil = floatingLateRequestUntil(holidayDate);
                 const tooSoon = !hasFloatingNotice(holidayDate, today);
                 return (
                   <tr key={holiday.id}>
@@ -141,6 +146,9 @@ export function HolidayCalendar({
                     <td className="font-medium">
                       {holiday.name}
                       {badge && <span className={`ef-badge ${badge.className} ml-2`}>{badge.label}</span>}
+                      {lateUntil && !tooSoon && !selected && (
+                        <span className="ef-caption block">Can be requested until {formatDate(lateUntil)}</span>
+                      )}
                     </td>
                     <td className="text-right">
                       {selected ? (

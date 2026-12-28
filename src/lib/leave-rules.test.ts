@@ -267,6 +267,17 @@ describe("hasFloatingNotice", () => {
   it("rejects one six days away", () => {
     expect(hasFloatingNotice(new Date("2026-12-17T00:00:00.000Z"), today)).toBe(false);
   });
+  it("takes requests for 1 January 2027 until 5 days after it", () => {
+    const newYear = new Date("2027-01-01T00:00:00.000Z");
+    for (const day of ["2026-12-28", "2026-12-31", "2027-01-01", "2027-01-06"]) {
+      expect(hasFloatingNotice(newYear, new Date(`${day}T00:00:00.000Z`))).toBe(true);
+    }
+    expect(hasFloatingNotice(newYear, new Date("2027-01-07T00:00:00.000Z"))).toBe(false);
+  });
+  it("keeps the week's notice for other days, including later New Years", () => {
+    expect(hasFloatingNotice(new Date("2027-01-02T00:00:00.000Z"), new Date("2026-12-31T00:00:00.000Z"))).toBe(false);
+    expect(hasFloatingNotice(new Date("2028-01-01T00:00:00.000Z"), new Date("2027-12-31T00:00:00.000Z"))).toBe(false);
+  });
 });
 
 describe("parseCalendarDate", () => {
